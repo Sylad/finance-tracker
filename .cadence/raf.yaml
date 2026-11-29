@@ -2209,9 +2209,10 @@ lots:
     finished: 2026-11-29
   - id: L194
     title: "Tailwind CSS 3 → 4 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : configuration en CSS, tokens HSL repris. Mesure : build vert, captures avant / après de chaque page à 390 et 1440 px sans écart"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-29
+    started: 2026-11-29
   - id: L195
     title: "Vite 6 → 8 (frontend, outil de build) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : manifeste (build.manifest) et test-nginx-cache.sh à garder verts. Mesure : build, Vitest, plan-data --leaks et scripts/test-nginx-cache.sh verts ; note de montée de version"
     status: todo
