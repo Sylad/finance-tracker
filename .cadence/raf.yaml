@@ -2139,6 +2139,47 @@ lots:
     started: 2026-11-26
     review: { date: 2026-11-26, verdict: "conforme — relu par le lead : une ligne YAML mise entre guillemets, aucun mot changé ; spec check rc 0", commit: f34c657410230662336138a723d5a0b7136eb993 }
     finished: 2026-11-26
+  - id: L188
+    title: "TypeScript 5.9 → 6.0, puis @nestjs/cli et @nestjs/schematics 12 (backend) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : TS 6 refuse baseUrl et exige rootDir explicite (TS5101, TS5011), donc backend/tsconfig.json (figé par configs: de l'analyse) change ; compilateur du dist de production. Mesure : build, typecheck et Jest verts, npm audit complet backend 0 modérée (les 19 glob/minimatch de dev)"
+    status: todo
+    estimate: 1
+    config: true
+    created: 2026-11-29
+  - id: L189
+    title: "Vitest 4 → 5 (frontend, dev) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md), possible depuis Node 24 (exige Node ≥ 22.12). Mesure : npx vitest run vert, même nombre de tests"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L190
+    title: "NestJS 11 → 12 (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule, ruptures d'API relues dans les notes de version. Mesure : build, typecheck, Jest et e2e verts, image démarrée et /api/health qui répond ; note de montée de version (D-9)"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L191
+    title: "SDK Anthropic @anthropic-ai/sdk 0.91 → 1.x (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : ruptures d'API relues, helpers forced-tool inchangés en forme. Mesure : Jest vert (expectAutoStrictCall), un import de relevé réel joué en local"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L192
+    title: "React 18 → 19 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule avec @types/react, TanStack et Testing Library compatibles. Mesure : Vitest et build verts, pages parcourues en navigateur à 390 et 1440 px sans erreur console"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L193
+    title: "Recharts 2 → 3 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md). Mesure : Vitest et build verts, chaque graphique comparé en capture avant / après"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L194
+    title: "Tailwind CSS 3 → 4 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : configuration en CSS, tokens HSL repris. Mesure : build vert, captures avant / après de chaque page à 390 et 1440 px sans écart"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L195
+    title: "Vite 6 → 8 (frontend, outil de build) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : manifeste (build.manifest) et test-nginx-cache.sh à garder verts. Mesure : build, Vitest, plan-data --leaks et scripts/test-nginx-cache.sh verts ; note de montée de version"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
