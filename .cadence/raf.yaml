@@ -2166,13 +2166,14 @@ lots:
     finished: 2026-11-29
   - id: L190
     title: "NestJS 11 → 12 (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule, ruptures d'API relues dans les notes de version. Mesure : build, typecheck, Jest et e2e verts, image démarrée et /api/health qui répond ; note de montée de version (D-9)"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; transformeur par AST limité à @nestjs, image node:24-alpine construite et démarrée (/api/health 200) ; 1377 tests avant et après — bilans/2026-11-29/finance-L190-code.md", commit: 5c1e370f01a412b28ef317b27214c9b65580b0c0 }
     tasks:
-      - { id: t1, title: "test:e2e rouge : app.e2e-spec.ts attend GET / → « Hello World! », route absente (404), défaut antérieur à L190 (vu sur 2ef55aa)", status: todo }
+      - { id: t1, title: "test:e2e rouge : app.e2e-spec.ts attend GET / → « Hello World! », route absente (404), défaut antérieur à L190 (vu sur 2ef55aa)", status: dropped }
+    finished: 2026-11-29
   - id: L191
     title: "SDK Anthropic @anthropic-ai/sdk 0.91 → 1.x (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : ruptures d'API relues, helpers forced-tool inchangés en forme. Mesure : Jest vert (expectAutoStrictCall), un import de relevé réel joué en local"
     status: todo
@@ -2208,6 +2209,11 @@ lots:
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; notes : ^6.0.3 admet 6.1 alors que le peer de typescript-eslint 8.74 s'arrête avant, override glob sur tout l'arbre — bilans/2026-11-29/finance-L196-code.md", commit: ced7a88aacea5daf0770e60d0b65b73b18cc5d9a }
     finished: 2026-11-29
+  - id: L197
+    title: "test:e2e rouge : app.e2e-spec.ts attend GET / → « Hello World! » (test du gabarit Nest), route absente (404) ; défaut antérieur à L190 (vu sur 2ef55aa), relevé par la revue de L190"
+    status: todo
+    estimate: 0.25
+    created: 2026-11-29
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
