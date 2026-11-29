@@ -2179,6 +2179,7 @@ lots:
     title: "SDK Anthropic @anthropic-ai/sdk 0.91 → 1.x (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : ruptures d'API relues, helpers forced-tool inchangés en forme. Mesure : Jest vert (expectAutoStrictCall), un import de relevé réel joué en local"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-29, sha: 5dfb9f4d35f6a42c4ce128b7bd5a8c76f008adb0 }
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme import réel joué (voir note du 29-11) : mêmes soldes, totaux et 134 opérations ; écart mineur sur le titulaire, sous-tâche", commit: 74ab29a350dccfd794f0690a3b2f9c1903e4d2fe }
