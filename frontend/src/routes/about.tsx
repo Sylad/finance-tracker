@@ -21,7 +21,7 @@ const STACK = [
     'Server-Sent Events (live updates)',
   ]},
   { group: 'Infra', icon: Code2, items: [
-    'Docker multi-stage (node:20-alpine → nginx:alpine)',
+    'Docker multi-stage (node:24-alpine → nginx:alpine)',
     'Images publiées sur GHCR par la CI GitHub Actions',
     'Kubernetes k3s, déployé par ArgoCD (GitOps, chart Helm)',
     'Exposé via un tunnel Cloudflare (aucun port ouvert)',

@@ -108,7 +108,7 @@ jobs:
         if: matrix.service == 'backend'
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Dépendances (tests backend)
         if: matrix.service == 'backend'

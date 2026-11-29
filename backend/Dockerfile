@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -11,7 +11,7 @@ RUN find /app/src -name '*.json' | while read f; do \
       cp "$f" "$dest"; \
     done
 
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 # L185 — dépendances de production seules : l'étape finale ne reprend pas le
 # node_modules du builder (jest, @nestjs/cli, typescript… y vivent). Le cache
