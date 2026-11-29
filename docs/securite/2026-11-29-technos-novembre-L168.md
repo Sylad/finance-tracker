@@ -34,6 +34,18 @@ ou un audit lancé sur une autre copie. L'API Dependabot n'était pas accessible
 3. **Node 20 → 24** (images Docker et CI). Node 20 est en fin de vie depuis avril 2026. Note de
    montée de version : `docs/montees/2026-11-29-node-20-vers-24.md`.
 
+**Correctif après coup — `@tanstack/react-router` 1.169.1 → 1.170.46.** Depuis 1.170, le
+`Transitioner` rend une promesse à `router.startTransition` et ne la résout qu'à l'accusé de rendu
+(effet de mise en page après le rendu des nouvelles routes) : `router.navigate()` attend donc que la
+page soit rendue. Changement voulu du routeur, pas une régression, et sans effet dans le navigateur.
+Mais un test qui faisait `await act(async () => { await router.navigate(…) })` s'interbloquait :
+`act` retient le rendu jusqu'à la sortie du bloc, et la navigation attend ce rendu. Symptôme :
+R2 de `frontend/src/components/layout/app-shell.test.tsx` dépassait le délai de 5 s, et le rendu
+resté pendant faisait échouer en cascade les tests suivants du fichier (R3, R4, L173 : « Unable to
+find … contenu de la page » ; chacun passe seul). CI « Contrôles frontend » rouge au sha c989744.
+Correction dans le test (aide `navigateTo`) : navigation lancée dans `act`, promesse attendue hors
+de `act` ; mêmes assertions, délai inchangé, aucune version épinglée.
+
 ## Proposé en lots à part
 
 | Montée | Pourquoi pas ici | Gain |

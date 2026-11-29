@@ -33,6 +33,16 @@ async function renderShell(path = '/') {
   return router;
 }
 
+// Depuis @tanstack/react-router 1.170 (L168), navigate() ne se résout qu'une fois la nouvelle page
+// RENDUE (accusé du Transitioner). Dans act(async), React retient ce rendu jusqu'à la sortie du
+// bloc : y attendre navigate() s'interbloque (délai de 5 s dépassé). On lance donc la navigation
+// dans act, puis on attend hors de act qu'elle soit rendue — même garantie qu'avant.
+async function navigateTo(router: { navigate: (o: { to: never }) => Promise<void> }, to: string) {
+  let rendered!: Promise<void>;
+  await act(async () => { rendered = router.navigate({ to: to as never }); });
+  await rendered;
+}
+
 describe('<AppShell /> (L40)', () => {
   it('R1 — un lien « Aller au contenu » est le premier élément focalisable et mène à <main id="contenu">', async () => {
     await renderShell('/health');
@@ -50,7 +60,7 @@ describe('<AppShell /> (L40)', () => {
   it('R2 — le titre de l’onglet nomme la page courante, y compris après un changement de page', async () => {
     const router = await renderShell('/loans');
     expect(document.title).toBe('Crédits — Finance Tracker');
-    await act(async () => { await router.navigate({ to: '/about' as never }); });
+    await navigateTo(router, '/about');
     expect(document.title).toBe('À propos — Finance Tracker');
   });
 
@@ -145,7 +155,7 @@ describe('Titre d’onglet d’une page de détail (L173, WCAG 2.4.2)', () => {
     );
     await screen.findByText('contenu de la page');
     expect(document.title).toBe('Octobre 2026 — Historique — Finance Tracker');
-    await act(async () => { await router.navigate({ to: '/loans' as never }); });
+    await navigateTo(router, '/loans');
     expect(document.title).toBe('Crédits — Finance Tracker');
     expect(pageTitleDetailStore.get()).toBeNull();
   });
