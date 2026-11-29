@@ -7,6 +7,11 @@ analysé par typescript-eslint 8. Natures de source entre crochets : [mesure du 
 pendant la montée ; [source de la CLI] = lu dans le code publié de `@nestjs/cli` 12.0.15 ;
 [déduction] = non démontré à part.
 
+Dans ce dépôt, la montée se fait en deux lots, comme l'exige la porte de l'analyse : L188
+(`config: true`) pose la configuration du compilateur (gestes 1, 2, 5), valable dès 5.9 ; un lot
+ordinaire suivant monte les paquets (TypeScript, CLI Nest, `overrides`) et adapte le test qui
+construit hors du projet (gestes 3, 4). Les mesures ci-dessous ont été faites sur la montée entière.
+
 ## Symptômes
 1. `error TS5101: Option 'baseUrl' is deprecated and will stop functioning in TypeScript 7.0.`
    sur `tsc --noEmit`, `nest build` et dans ts-jest (toute la suite Jest tombe : « Test suite

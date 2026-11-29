@@ -76,11 +76,13 @@ analyse:
     command: npx eslint -c eslint.analyse.mjs -f json .
     format: eslint-json
     configs: [backend/eslint.analyse.mjs]
+  # tsc-backend (L188) : tsconfig.build.json étend tsconfig.json et en reprend rootDir / types pour le build ; la paire est
+  # une seule configuration du compilateur, figée ensemble.
   - name: tsc-backend
     dir: backend
     command: npx tsc --noEmit --pretty false
     format: tsc
-    configs: [backend/tsconfig.json]
+    configs: [backend/tsconfig.json, backend/tsconfig.build.json]
   - name: eslint-frontend
     dir: frontend
     command: npx eslint -c eslint.analyse.mjs -f json .

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// L188 : configuration du compilateur pour TypeScript 6 (montée 5.9 → 6.0).
+// L188 : configuration du compilateur prête pour TypeScript 6, valable dès 5.9.
 // TS 6 refuse `baseUrl` (TS5101, retiré en 7 : TS5102) et exige `rootDir`
 // explicite (TS5011) ; `types` vaut [] par défaut. Le `dist` de production
 // doit garder sa forme `dist/main.js` (Dockerfile : `node dist/main`).
@@ -14,7 +14,7 @@ function readJson(file: string): Record<string, unknown> {
   >;
 }
 
-describe('configuration de build (L188, TypeScript 6)', () => {
+describe('configuration de build (L188, prête pour TypeScript 6)', () => {
   const tsconfig = readJson('tsconfig.json');
   const options = tsconfig.compilerOptions as Record<string, unknown>;
 
@@ -49,13 +49,5 @@ describe('configuration de build (L188, TypeScript 6)', () => {
     expect(options.strict).toBe(true);
     expect(options.noFallthroughCasesInSwitch).toBe(true);
     expect(options.forceConsistentCasingInFileNames).toBe(true);
-  });
-
-  it('dépend de TypeScript 6 et de la CLI Nest 12', () => {
-    const pkg = readJson('package.json');
-    const dev = pkg.devDependencies as Record<string, string>;
-    expect(dev.typescript).toMatch(/^\^6\./);
-    expect(dev['@nestjs/cli']).toMatch(/^\^12\./);
-    expect(dev['@nestjs/schematics']).toMatch(/^\^12\./);
   });
 });
