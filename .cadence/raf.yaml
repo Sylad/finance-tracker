@@ -2170,6 +2170,9 @@ lots:
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; transformeur par AST limité à @nestjs, image node:24-alpine construite et démarrée (/api/health 200) ; 1377 tests avant et après — bilans/2026-11-29/finance-L190-code.md", commit: 5c1e370f01a412b28ef317b27214c9b65580b0c0 }
+    tasks:
+      - { id: t1, title: "test:e2e rouge : app.e2e-spec.ts attend GET / → « Hello World! », route absente (404), défaut antérieur à L190 (vu sur 2ef55aa)", status: todo }
   - id: L191
     title: "SDK Anthropic @anthropic-ai/sdk 0.91 → 1.x (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : ruptures d'API relues, helpers forced-tool inchangés en forme. Mesure : Jest vert (expectAutoStrictCall), un import de relevé réel joué en local"
     status: todo
