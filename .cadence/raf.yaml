@@ -2166,9 +2166,10 @@ lots:
     finished: 2026-11-29
   - id: L190
     title: "NestJS 11 → 12 (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule, ruptures d'API relues dans les notes de version. Mesure : build, typecheck, Jest et e2e verts, image démarrée et /api/health qui répond ; note de montée de version (D-9)"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-29
+    started: 2026-11-29
   - id: L191
     title: "SDK Anthropic @anthropic-ai/sdk 0.91 → 1.x (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : ruptures d'API relues, helpers forced-tool inchangés en forme. Mesure : Jest vert (expectAutoStrictCall), un import de relevé réel joué en local"
     status: todo
