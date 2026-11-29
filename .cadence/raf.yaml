@@ -2193,6 +2193,7 @@ lots:
     title: "React 18 → 19 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule avec @types/react, TanStack et Testing Library compatibles. Mesure : Vitest et build verts, pages parcourues en navigateur à 390 et 1440 px sans erreur console"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-29, sha: ca3439b213b1394255277caa6b4cb25399e981d7 }
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue code 29-11 conforme (bilans/2026-11-29/finance-L192-code.md), note mineure : versions TanStack/Recharts périmées dans CLAUDE.md:155", commit: 229a99cf996adf8407ceda35dab6daa29b08f9de }
