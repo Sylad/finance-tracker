@@ -50,4 +50,12 @@ describe('configuration de build (L188, prête pour TypeScript 6)', () => {
     expect(options.noFallthroughCasesInSwitch).toBe(true);
     expect(options.forceConsistentCasingInFileNames).toBe(true);
   });
+
+  it('dépend de TypeScript 6 et de la CLI Nest 12 (L196)', () => {
+    const pkg = readJson('package.json');
+    const dev = pkg.devDependencies as Record<string, string>;
+    expect(dev.typescript).toMatch(/^\^6\./);
+    expect(dev['@nestjs/cli']).toMatch(/^\^12\./);
+    expect(dev['@nestjs/schematics']).toMatch(/^\^12\./);
+  });
 });

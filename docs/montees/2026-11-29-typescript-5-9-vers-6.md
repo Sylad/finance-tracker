@@ -8,9 +8,12 @@ pendant la montée ; [source de la CLI] = lu dans le code publié de `@nestjs/cl
 [déduction] = non démontré à part.
 
 Dans ce dépôt, la montée se fait en deux lots, comme l'exige la porte de l'analyse : L188
-(`config: true`) pose la configuration du compilateur (gestes 1, 2, 5), valable dès 5.9 ; un lot
-ordinaire suivant monte les paquets (TypeScript, CLI Nest, `overrides`) et adapte le test qui
-construit hors du projet (gestes 3, 4). Les mesures ci-dessous ont été faites sur la montée entière.
+(`config: true`) pose la configuration du compilateur (gestes 1, 2, 5) et les `typeRoots` du
+tsconfig jetable du test qui construit hors du projet (geste 3, nécessaire dès 5.9 puisque
+`types: ["node"]` est posé), valables dès 5.9 ; L196, lot ordinaire, monte les paquets
+(TypeScript, CLI Nest, `overrides`) et passe à ce test `--config` avec `allowOutsidePaths: true`
+(gestes 3 et 4). Les mesures ci-dessous ont été faites sur la montée entière, puis rejouées par
+L196.
 
 ## Symptômes
 1. `error TS5101: Option 'baseUrl' is deprecated and will stop functioning in TypeScript 7.0.`
@@ -67,9 +70,10 @@ construit hors du projet (gestes 3, 4). Les mesures ci-dessous ont été faites 
 2. `tsconfig.build.json` : `"rootDir": "./src"`, `"include": ["src"]`, `"types": ["node"]` ;
    le `dist` garde sa forme `dist/main.js` (vérifié : `node dist/main` démarre et la route de
    santé répond 200, en local et dans l'image Docker). [mesure du 2026-11-29]
-3. Test qui construit hors du projet : lui passer `--config` vers une copie de `nest-cli.json`
-   qui n'ajoute que `allowOutsidePaths: true`, et `typeRoots` vers les `@types` du paquet dans
-   son tsconfig jetable ; le `nest-cli.json` du dépôt reste confiné. [mesure du 2026-11-29]
+3. Test qui construit hors du projet : `typeRoots` vers les `@types` du paquet dans son tsconfig
+   jetable (dès que `types` est explicite, donc posé par L188) ; et, avec la CLI 12, lui passer
+   `--config` vers une copie de `nest-cli.json` qui n'ajoute que `allowOutsidePaths: true`
+   (L196) ; le `nest-cli.json` du dépôt reste confiné. [mesure du 2026-11-29]
 4. Failles de dev restantes : `overrides` npm — `"glob": "^14.0.6"` et
    `"test-exclude": { "minimatch": "^11.0.9" }` (eslint garde son minimatch 3, d'API
    différente, non signalé). Tous les utilisateurs de glob l'appellent en CommonJS

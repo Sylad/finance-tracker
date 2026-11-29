@@ -12,6 +12,12 @@ import * as path from 'path';
  * Ce test lance un vrai `nest build` (même nest-cli.json, même tsconfig.build)
  * vers un dossier jetable, puis vérifie que le fichier y est, identique à la
  * source.
+ *
+ * L196 : depuis `@nestjs/cli` 12, `nest build` refuse un `outDir` hors du
+ * projet sauf `compilerOptions.allowOutsidePaths: true` (nest-cli#3463). Le
+ * dossier jetable est hors du dépôt : le test passe donc une copie de
+ * nest-cli.json (mêmes assets, même sourceRoot) qui n'ajoute que cette option.
+ * Le nest-cli.json du dépôt reste confiné.
  */
 describe('build backend — assets de la démo (L49)', () => {
   const backendRoot = path.resolve(__dirname, '..', '..', '..');
@@ -50,11 +56,25 @@ describe('build backend — assets de la démo (L49)', () => {
       }),
     );
 
+    const nestCli = JSON.parse(
+      fs.readFileSync(path.join(backendRoot, 'nest-cli.json'), 'utf-8'),
+    ) as { compilerOptions?: Record<string, unknown> };
+    const nestCliPath = path.join(workDir, 'nest-cli.l49.json');
+    fs.writeFileSync(
+      nestCliPath,
+      JSON.stringify({
+        ...nestCli,
+        compilerOptions: { ...nestCli.compilerOptions, allowOutsidePaths: true },
+      }),
+    );
+
     execFileSync(
       process.execPath,
       [
         require.resolve('@nestjs/cli/bin/nest.js'),
         'build',
+        '--config',
+        path.relative(backendRoot, nestCliPath),
         // nest résout --path depuis le dossier courant, pas en absolu.
         '--path',
         path.relative(backendRoot, tsconfigPath),
