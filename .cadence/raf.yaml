@@ -2191,9 +2191,10 @@ lots:
     finished: 2026-11-29
   - id: L192
     title: "React 18 → 19 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule avec @types/react, TanStack et Testing Library compatibles. Mesure : Vitest et build verts, pages parcourues en navigateur à 390 et 1440 px sans erreur console"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-29
+    started: 2026-11-29
   - id: L193
     title: "Recharts 2 → 3 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md). Mesure : Vitest et build verts, chaque graphique comparé en capture avant / après"
     status: todo
