@@ -2191,12 +2191,13 @@ lots:
     created: 2026-11-29
   - id: L196
     title: "TypeScript 5.9 → 6.0.3, @nestjs/cli 12.0.15 et @nestjs/schematics 12.0.17 au backend (suite de L188, qui n'a pu livrer que les tsconfig : lot config: true) — overrides npm glob ^14.0.6 et minimatch ^11.0.9 sous test-exclude (audit complet à 0), passage par --config avec allowOutsidePaths: true dans le test L49, README et page À propos à « TypeScript 6 », cas de test des versions de package.json ; tout mesuré au premier passage de L188 (009ff76) ; npm ci avant les tests"
-    status: doing
+    status: done
     estimate: 0.5
     after: [ L188 ]
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; notes : ^6.0.3 admet 6.1 alors que le peer de typescript-eslint 8.74 s'arrête avant, override glob sur tout l'arbre — bilans/2026-11-29/finance-L196-code.md", commit: ced7a88aacea5daf0770e60d0b65b73b18cc5d9a }
+    finished: 2026-11-29
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
