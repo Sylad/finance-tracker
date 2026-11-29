@@ -2150,6 +2150,7 @@ lots:
     status: done
     estimate: 1
     config: true
+    delivered: { date: 2026-11-29, sha: be7c50b321de36d0ff8cb65f215f8c3488437c99 }
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; note mineure : la note de montée range typeRoots au lot suivant alors que L188 le pose — bilans/2026-11-29/finance-L188-code.md", commit: 6adc0923c53993b79ddd20c3d510d32a1f77ce74 }
@@ -2194,6 +2195,7 @@ lots:
     status: done
     estimate: 0.5
     after: [ L188 ]
+    delivered: { date: 2026-11-29, sha: be7c50b321de36d0ff8cb65f215f8c3488437c99 }
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; notes : ^6.0.3 admet 6.1 alors que le peer de typescript-eslint 8.74 s'arrête avant, override glob sur tout l'arbre — bilans/2026-11-29/finance-L196-code.md", commit: ced7a88aacea5daf0770e60d0b65b73b18cc5d9a }
