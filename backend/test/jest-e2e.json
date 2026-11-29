@@ -4,6 +4,8 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
+    "^.+/node_modules/@nestjs/.+\\.js$": "<rootDir>/../jest/nest-esm-to-cjs.mjs",
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "transformIgnorePatterns": ["/node_modules/(?!@nestjs/)"]
 }
