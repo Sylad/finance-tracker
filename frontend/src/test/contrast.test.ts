@@ -85,7 +85,7 @@ describe('contraste des jetons de texte (WCAG 1.4.3)', () => {
   ];
   for (const [badge, text, tone] of BADGES) {
     it(`${badge} utilise le jeton de texte ${text}`, () => {
-      expect(css).toMatch(new RegExp(`\\.${badge}\\s*\\{[^}]*bg-${tone}/15[^}]*text-${text}[\\s;]`));
+      expect(css).toMatch(new RegExp(`@utility ${badge}\\s*\\{[^}]*bg-${tone}/15[^}]*text-${text}[\\s;]`));
     });
     for (const bg of ['surface', 'surface-2']) {
       it(`${badge} : texte ${text} sur ${tone}/15 composé sur ${bg} ≥ 4,5:1`, () => {
@@ -127,9 +127,9 @@ describe('contraste des jetons de texte (WCAG 1.4.3)', () => {
     expect(l).toBeGreaterThanOrEqual(43);
   });
   it('R4 — la classe .input utilise le jeton input-border, relié dans Tailwind', () => {
-    expect(css).toMatch(/\.input\s*\{[^}]*\bborder-input-border\b/);
-    const tw = fs.readFileSync(path.resolve(__dirname, '../../tailwind.config.ts'), 'utf8');
-    expect(tw).toMatch(/'input-border':\s*'hsl\(var\(--input-border\)\)'/);
+    expect(css).toMatch(/@utility input\s*\{[^}]*\bborder-input-border\b/);
+    // Tailwind 4 (L194) : le jeton est relié dans le @theme de index.css, plus dans tailwind.config.ts.
+    expect(css).toMatch(/--color-input-border:\s*hsl\(var\(--input-border\)\);/);
   });
   it('R5 — /budget et /loans (pages à formulaire) emploient la classe .input', () => {
     for (const f of ['routes/budget.tsx', 'routes/loans.tsx']) {

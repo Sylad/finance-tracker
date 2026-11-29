@@ -45,7 +45,7 @@ function IncomeRow({ c, ended = false }: { c: RecurringCredit; ended?: boolean }
       <Repeat className="h-4 w-4 text-accent shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
-          <div className="text-sm font-medium text-fg-bright break-words min-w-0">{c.description}</div>
+          <div className="text-sm font-medium text-fg-bright wrap-break-word min-w-0">{c.description}</div>
           {ended && <span className="badge-neutral shrink-0">Inactif</span>}
         </div>
         <div className="flex items-center gap-x-2 gap-y-1 text-xs text-fg-dim mt-0.5 flex-wrap">

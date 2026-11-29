@@ -199,7 +199,7 @@ export function UploadPage() {
       </>
       )}
 
-      <div ref={statusRegion} role="status" tabIndex={-1} className="outline-none">
+      <div ref={statusRegion} role="status" tabIndex={-1} className="outline-hidden">
         {progress && <p className="sr-only">Analyse en cours… fichier {progress.current} / {progress.total}.</p>}
         {result && (
           <p className="sr-only">

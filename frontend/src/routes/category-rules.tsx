@@ -229,7 +229,7 @@ export function CategoryRulesPage() {
       </section>
 
       <section className="card p-5">
-        <div ref={rulesHeading} tabIndex={-1} className="stat-label mb-3 outline-none">Règles actives</div>
+        <div ref={rulesHeading} tabIndex={-1} className="stat-label mb-3 outline-hidden">Règles actives</div>
         <p className="text-xs text-fg-muted mb-3">
           Chaque nouvelle import passe à travers ces règles, qui peuvent forcer une catégorie quand le motif (regex)
           matche la description normalisée d'une transaction. Les règles avec la priorité la plus élevée gagnent.

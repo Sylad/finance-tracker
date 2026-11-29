@@ -164,7 +164,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:pt-32 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:pt-32 bg-black/60 backdrop-blur-xs"
       onClick={() => setOpen(false)}
     >
       <div
@@ -190,7 +190,7 @@ export function CommandPalette() {
               }
             }}
             placeholder="Aller à un mois, une page, lancer une action…"
-            className="bg-transparent flex-1 outline-none text-sm text-fg placeholder:text-fg-dim"
+            className="bg-transparent flex-1 outline-hidden text-sm text-fg placeholder:text-fg-dim"
           />
           <kbd className="text-xs text-fg-dim border border-border rounded px-1.5 py-0.5 hidden sm:inline">esc</kbd>
         </div>

@@ -244,7 +244,7 @@ describe('<NewsPage />', () => {
     const button = await screen.findByRole('button', { name: 'Copier le lien : Une page Plan de travail' });
     expect(button.className).toMatch(/(^| )min-h-11( |$)/);
     expect(button.className).toMatch(/lg:min-h-6/);
-    expect(button.className).toMatch(/\[@media\(pointer:coarse\)\]:min-h-11/);
+    expect(button.className).toMatch(/\bpointer-coarse:min-h-11\b/);
     const labels = [...button.querySelectorAll('[data-label]')].map((n) => n.textContent);
     expect(labels).toEqual(['Copier le lien', 'Lien copié', 'Copie impossible']);
     const visible = (b: HTMLElement) =>

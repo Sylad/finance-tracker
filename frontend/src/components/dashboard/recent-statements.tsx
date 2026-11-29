@@ -13,7 +13,9 @@ export function RecentStatements({ summaries }: { summaries: StatementSummary[] 
           Voir tout <ArrowRight className="h-3 w-3" />
         </Link>
       </div>
-      <div className="space-y-1">
+      {/* gap, pas space-y (L194) : en Tailwind 4, space-y met la marge sous chaque enfant sauf le
+          dernier ; au téléphone les relevés 4 et 5 sont masqués et le 3e gardait 4 px de trop. */}
+      <div className="flex flex-col gap-1">
         {summaries.slice(0, 5).map((s, i) => (
           <Link
             key={s.id}

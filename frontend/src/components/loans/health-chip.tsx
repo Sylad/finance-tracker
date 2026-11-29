@@ -113,7 +113,7 @@ export function HealthChip({ loan, now }: Props) {
     <span className="inline-flex flex-col items-start gap-1 align-top">
       <button
         type="button"
-        className={`${base} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2`}
+        className={`${base} cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}

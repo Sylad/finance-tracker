@@ -34,7 +34,7 @@ export function SuggestionsBanner({ onAccept }: { onAccept: (s: LoanSuggestion) 
   const hidden = (data ?? []).filter((s) => s.status === 'snoozed' && s.suggestedType === 'loan');
   if (items.length === 0 && hidden.length === 0) return null;
   return (
-    <div id={SUGGESTIONS_BANNER_ID} tabIndex={-1} className="card p-4 mb-6 border-l-4 border-l-warning scroll-mt-4 outline-none">
+    <div id={SUGGESTIONS_BANNER_ID} tabIndex={-1} className="card p-4 mb-6 border-l-4 border-l-warning scroll-mt-4 outline-hidden">
       <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
         <div className="font-display font-semibold text-fg-bright">
           Suggestions de Claude ({items.length})

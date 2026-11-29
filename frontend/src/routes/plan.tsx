@@ -32,7 +32,7 @@ const STATUS_BADGE: Record<PlanStatus, { label: string; className: string }> = {
   done: { label: 'Livré', className: 'badge-positive' },
 };
 
-const ACTION = 'inline-flex items-center min-h-11 text-sm text-accent-bright hover:underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-bright';
+const ACTION = 'inline-flex items-center min-h-11 text-sm text-accent-bright hover:underline rounded focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-bright';
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
@@ -63,7 +63,7 @@ function LotCard({ lot, newsSlug, target }: { lot: PlanLot; newsSlug?: string; t
       id={lot.id}
       tabIndex={-1}
       data-target={target ? 'true' : undefined}
-      className={cn('card p-5 scroll-mt-20 lg:scroll-mt-6 focus:outline-none', target && 'border-accent-bright ring-1 ring-accent-bright')}
+      className={cn('card p-5 scroll-mt-20 lg:scroll-mt-6 focus:outline-hidden', target && 'border-accent-bright ring-1 ring-accent-bright')}
     >
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
         <span className={badge.className}>{badge.label}</span>
@@ -76,7 +76,7 @@ function LotCard({ lot, newsSlug, target }: { lot: PlanLot; newsSlug?: string; t
           </span>
         )}
       </div>
-      <h3 className="font-display text-base font-bold text-fg-bright leading-snug [overflow-wrap:anywhere]">
+      <h3 className="font-display text-base font-bold text-fg-bright leading-snug wrap-anywhere">
         {lot.title}
       </h3>
       {p && (
@@ -121,7 +121,7 @@ function LotCard({ lot, newsSlug, target }: { lot: PlanLot; newsSlug?: string; t
               <span aria-hidden="true" className={t.status === 'done' ? 'text-positive' : 'text-fg-dim'}>
                 {t.status === 'done' ? '✓' : '○'}
               </span>
-              <span className="[overflow-wrap:anywhere]">
+              <span className="wrap-anywhere">
                 {t.title}
                 <span className="sr-only">{t.status === 'done' ? ' (faite)' : ' (à faire)'}</span>
               </span>
@@ -247,7 +247,7 @@ export function PlanPage() {
     );
   } else if (!plan.data) {
     body = (
-      <p ref={resultRef} tabIndex={-1} className="card p-8 text-center text-fg-muted text-sm font-medium focus:outline-none">
+      <p ref={resultRef} tabIndex={-1} className="card p-8 text-center text-fg-muted text-sm font-medium focus:outline-hidden">
         Aucun plan publié pour l'instant.
       </p>
     );
@@ -256,12 +256,12 @@ export function PlanPage() {
     const older = g.olderDone;
     body = isEmpty(g) ? (
       <div className="card p-8 text-center">
-        <p ref={resultRef} tabIndex={-1} className="text-fg-muted text-sm font-medium focus:outline-none">Rien en préparation pour l'instant.</p>
+        <p ref={resultRef} tabIndex={-1} className="text-fg-muted text-sm font-medium focus:outline-hidden">Rien en préparation pour l'instant.</p>
         <p className="text-sm mt-1.5"><NewsLink>Voir les Nouveautés</NewsLink></p>
       </div>
     ) : (
       <>
-        <p ref={resultRef} tabIndex={-1} className="card px-5 py-4 mb-8 text-fg focus:outline-none">
+        <p ref={resultRef} tabIndex={-1} className="card px-5 py-4 mb-8 text-fg focus:outline-hidden">
           <span className="stat-label text-fg-muted block mb-1">En ce moment</span>
           {summary(g)}
         </p>

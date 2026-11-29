@@ -1,18 +1,30 @@
 // L174 — mesure de la boîte cliquable d'un élément à partir de ses classes Tailwind.
 // jsdom ne calcule aucune mise en page (getBoundingClientRect rend 0) : on recompose la boîte
-// comme le navigateur, avec les valeurs du thème RÉSOLU (tailwind.config.ts), pour les seules
-// classes que nos cibles utilisent — p/px/py, m/mx/my (négatives comprises), h/w/min-h/min-w,
-// hauteur de ligne de la taille de texte et taille de l'icône contenue. Une classe d'espacement
-// ou de taille non reconnue fait échouer la mesure plutôt que de la fausser.
-import resolveConfig from 'tailwindcss/resolveConfig';
-import tailwindConfig from '../../tailwind.config';
-
-const theme = resolveConfig(tailwindConfig).theme as unknown as {
-  spacing: Record<string, string>;
-  fontSize: Record<string, [string, { lineHeight: string }]>;
-};
+// comme le navigateur, avec les valeurs du thème Tailwind 4 (L194 : theme.css du paquet, puis le
+// @theme de src/index.css qui le surcharge), pour les seules classes que nos cibles utilisent —
+// p/px/py, m/mx/my (négatives comprises), h/w/min-h/min-w, hauteur de ligne de la taille de texte
+// et taille de l'icône contenue. Une classe d'espacement ou de taille non reconnue fait échouer la
+// mesure plutôt que de la fausser.
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const ROOT_PX = 16;
+
+/** Variables du thème : celles du paquet, puis celles de notre @theme (la dernière l'emporte). */
+function themeVars(): Map<string, string> {
+  const files = [
+    createRequire(import.meta.url).resolve('tailwindcss/theme.css'),
+    path.resolve(__dirname, '../index.css'),
+  ];
+  const vars = new Map<string, string>();
+  for (const f of files) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)) vars.set(m[1], m[2].trim());
+  }
+  return vars;
+}
+
+const vars = themeVars();
 
 function px(value: string): number {
   if (value === '0px' || value === '0') return 0;
@@ -21,10 +33,24 @@ function px(value: string): number {
   return Number(m[1]) * (m[2] === 'rem' ? ROOT_PX : 1);
 }
 
+/** Espacement v4 : `px`, ou un multiple de 0,25 de --spacing (h-11 = 11 × 0.25rem). */
 function space(key: string): number {
-  const v = theme.spacing[key];
-  if (v === undefined) throw new Error(`pas d'espacement Tailwind « ${key} »`);
-  return px(v);
+  if (key === 'px') return 1;
+  const n = Number(key);
+  if (!/^\d+(\.\d+)?$/.test(key) || !Number.isInteger(n * 4)) {
+    throw new Error(`pas d'espacement Tailwind « ${key} »`);
+  }
+  return n * px(vars.get('--spacing') ?? '');
+}
+
+/** Hauteur de ligne de text-<taille> : --text-<taille>--line-height (calc(a / b), relatif à la taille). */
+function lineHeight(size: string): number {
+  const fontPx = px(vars.get(`--text-${size}`) ?? '');
+  const lh = vars.get(`--text-${size}--line-height`) ?? '';
+  const calc = /^calc\(([\d.]+)\s*\/\s*([\d.]+)\)$/.exec(lh);
+  if (calc) return (fontPx * Number(calc[1])) / Number(calc[2]);
+  if (/^[\d.]+$/.test(lh)) return fontPx * Number(lh);
+  return px(lh);
 }
 
 export interface Box {
@@ -59,7 +85,7 @@ function content(el: Element): { width: number; height: number } {
   for (let cur: Element | null = el; cur; cur = cur.parentElement) {
     for (const c of classes(cur)) {
       const m = /^text-(xs|sm|base|lg|xl)$/.exec(c);
-      if (m) return { width: NaN, height: px(theme.fontSize[m[1]][1].lineHeight) };
+      if (m) return { width: NaN, height: lineHeight(m[1]) };
     }
   }
   throw new Error('taille de texte introuvable');

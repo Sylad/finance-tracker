@@ -94,7 +94,7 @@ export function CategoryPicker({ statementId, tx, onClose }: Props) {
   const userCats = data?.userCategories ?? [];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

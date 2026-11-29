@@ -169,7 +169,7 @@ export function ThresholdsDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end animate-fade-in"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-fade-in"
       onClick={onClose}
     >
       <div
@@ -178,7 +178,7 @@ export function ThresholdsDrawer({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="thresholds-drawer-title"
         tabIndex={-1}
-        className="card rounded-none border-l border-y-0 border-r-0 w-full max-w-md h-full overflow-y-auto outline-none"
+        className="card rounded-none border-l border-y-0 border-r-0 w-full max-w-md h-full overflow-y-auto outline-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3 sticky top-0 bg-surface z-10">

@@ -50,7 +50,9 @@ export function ScoreRing({
         <div className={cn('font-display font-bold tabular leading-none', tone)} style={{ fontSize: size * 0.32 }}>
           {Math.round(score)}
         </div>
-        <div className="stat-label mt-1" style={{ fontSize: Math.max(12, size * 0.08) }}>/ 100</div>
+        {/* lineHeight 1rem (L194) : en Tailwind 4 la ligne de text-xs suit la taille de police (×4/3) ;
+            v3 la gardait à 16 px, et le score remontait de 1,6 px dans le grand anneau. */}
+        <div className="stat-label mt-1" style={{ fontSize: Math.max(12, size * 0.08), lineHeight: '1rem' }}>/ 100</div>
       </div>
     </div>
   );

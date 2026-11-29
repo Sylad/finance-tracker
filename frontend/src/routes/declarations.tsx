@@ -171,7 +171,7 @@ export function DeclarationRow({
         {DECLARATION_TYPE_LABELS[d.type]}
       </span>
       <div className="contents sm:block sm:flex-1 sm:min-w-0">
-        <div className="row-start-1 col-start-2 col-span-3 text-sm font-medium text-fg-bright break-words min-w-0">{d.label}</div>
+        <div className="row-start-1 col-start-2 col-span-3 text-sm font-medium text-fg-bright wrap-break-word min-w-0">{d.label}</div>
         <div
           data-testid="declaration-details"
           className="row-start-2 col-start-1 col-span-2 min-w-0 text-xs text-fg-dim sm:mt-0.5 flex items-center gap-x-2 flex-wrap"
@@ -223,7 +223,7 @@ export function DeclarationForm({
   const { dialogRef, initialFocusRef: labelRef } = useModalDialog(onCancel);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in" onClick={onCancel}>
       <div
         ref={dialogRef}
         role="dialog"

@@ -1,6 +1,186 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/* Thème Tailwind 4 (L194) : la configuration vit ici, plus dans tailwind.config.ts. Les couleurs
+   renvoient aux jetons HSL de :root (plus bas) ; `inline` écrit la valeur dans chaque utilitaire, si
+   bien qu'un jeton redéfini sur un élément s'y applique, comme en v3. */
+@theme inline {
+  --color-bg: hsl(var(--bg));
+
+  --color-surface-2: hsl(var(--surface-2));
+  --color-surface-3: hsl(var(--surface-3));
+  --color-surface: hsl(var(--surface));
+
+  --color-border: hsl(var(--border));
+  --color-border-strong: hsl(var(--border-strong));
+
+  --color-input-border: hsl(var(--input-border));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-bright: hsl(var(--accent-bright));
+  --color-accent-dim: hsl(var(--accent-dim));
+
+  --color-fg: hsl(var(--fg));
+  --color-fg-muted: hsl(var(--fg-muted));
+  --color-fg-dim: hsl(var(--fg-dim));
+  --color-fg-bright: hsl(var(--fg-bright));
+
+  --color-positive: hsl(var(--positive));
+
+  --color-negative: hsl(var(--negative));
+  --color-negative-fg: hsl(var(--negative-fg));
+
+  --color-warning: hsl(var(--warning));
+
+  --color-info: hsl(var(--info));
+  --color-info-fg: hsl(var(--info-fg));
+
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: Manrope, Inter, sans-serif;
+  --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, monospace;
+
+  --text-display-xl: 96px;
+  --text-display-xl--line-height: 1;
+  --text-display-xl--letter-spacing: -0.02em;
+  --text-display-lg: 56px;
+  --text-display-lg--line-height: 1.05;
+  --text-display-lg--letter-spacing: -0.015em;
+  --text-display-md: 32px;
+  --text-display-md--line-height: 1.1;
+  --text-display-md--letter-spacing: -0.01em;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --animate-pulse-soft: pulse-soft 2s ease-in-out infinite;
+  --animate-fade-in: fade-in 0.3s ease-out;
+
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.7;
+    }
+  }
+  @keyframes fade-in {
+    0% {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Préflight v3 conservé (L194) — Tailwind 4 a changé ces valeurs par défaut :
+   - bordure : v3 prenait la couleur de bordure du thème (--border), v4 prend currentcolor ;
+   - curseur : v3 mettait la main sur les boutons, v4 garde le curseur par défaut ;
+   - texte indicatif des champs : v3 gris #9ca3af opaque, v4 couleur du texte à 50 %. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: hsl(var(--border));
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 1;
+    color: #9ca3af;
+  }
+}
+
+/* Tabular figures — finance cred */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility card {
+  @apply bg-surface border border-border rounded-lg;
+}
+
+@utility card-hover {
+  @apply card transition-colors hover:border-border-strong hover:bg-surface-2;
+}
+
+@utility stat-value {
+  @apply text-display-md font-display font-semibold tabular text-fg-bright;
+}
+
+@utility amount-fluid {
+  /* Montant vedette (patrimoine net) : taille fluide sur la largeur de la
+     carte (container-type: inline-size) — un montant à 9 chiffres
+     « -123 456 789,12 € » tient à 320 px ; 56 px au plus (L21/t2). Filet de
+     sécurité au-delà : retour à la ligne plutôt qu'un € coupé. */
+  font-size: clamp(1.25rem, 11cqi, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+@utility stat-label {
+  @apply text-xs uppercase tracking-wider text-fg-dim font-medium;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+@utility btn-primary {
+  @apply btn bg-accent text-bg hover:bg-accent-bright;
+}
+
+@utility btn-secondary {
+  @apply btn bg-surface-2 text-fg hover:bg-surface-3 border border-border hover:border-border-strong;
+}
+
+@utility btn-ghost {
+  @apply btn text-fg-muted hover:text-fg hover:bg-surface-2;
+}
+
+@utility btn-danger {
+  @apply btn bg-negative/10 text-negative hover:bg-negative/20 border border-negative/30;
+}
+
+@utility input {
+  @apply w-full bg-surface-2 border border-input-border rounded px-3 py-2 text-sm text-fg placeholder:text-fg-dim focus:outline-hidden focus:border-accent transition-colors;
+}
+
+@utility badge {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+}
+
+@utility badge-positive {
+  @apply badge bg-positive/15 text-positive;
+}
+
+@utility badge-negative {
+  @apply badge bg-negative/15 text-negative-fg;
+}
+
+@utility badge-warning {
+  @apply badge bg-warning/15 text-warning;
+}
+
+@utility badge-info {
+  @apply badge bg-info/15 text-info-fg;
+}
+
+@utility badge-neutral {
+  @apply badge bg-surface-3 text-fg-muted;
+}
 
 @layer base {
   :root {
@@ -68,11 +248,6 @@
     z-index: 60;
   }
 
-  /* Tabular figures — finance cred */
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
-
   ::selection {
     background-color: hsl(var(--accent) / 0.4);
     color: hsl(var(--fg-bright));
@@ -97,69 +272,6 @@
     background-clip: padding-box;
     border: 2px solid transparent;
   }
-}
-
-@layer components {
-  .card {
-    @apply bg-surface border border-border rounded-lg;
-  }
-
-  .card-hover {
-    @apply card transition-colors hover:border-border-strong hover:bg-surface-2;
-  }
-
-  .stat-value {
-    @apply text-display-md font-display font-semibold tabular text-fg-bright;
-  }
-
-  /* Montant vedette (patrimoine net) : taille fluide sur la largeur de la
-     carte (container-type: inline-size) — un montant à 9 chiffres
-     « -123 456 789,12 € » tient à 320 px ; 56 px au plus (L21/t2). Filet de
-     sécurité au-delà : retour à la ligne plutôt qu'un € coupé. */
-  .amount-fluid {
-    font-size: clamp(1.25rem, 11cqi, 3.5rem);
-    line-height: 1.05;
-    letter-spacing: -0.015em;
-    overflow-wrap: anywhere;
-  }
-
-  .stat-label {
-    @apply text-xs uppercase tracking-wider text-fg-dim font-medium;
-  }
-
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
-  }
-
-  .btn-primary {
-    @apply btn bg-accent text-bg hover:bg-accent-bright;
-  }
-
-  .btn-secondary {
-    @apply btn bg-surface-2 text-fg hover:bg-surface-3 border border-border hover:border-border-strong;
-  }
-
-  .btn-ghost {
-    @apply btn text-fg-muted hover:text-fg hover:bg-surface-2;
-  }
-
-  .btn-danger {
-    @apply btn bg-negative/10 text-negative hover:bg-negative/20 border border-negative/30;
-  }
-
-  .input {
-    @apply w-full bg-surface-2 border border-input-border rounded px-3 py-2 text-sm text-fg placeholder:text-fg-dim focus:outline-none focus:border-accent transition-colors;
-  }
-
-  .badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
-  }
-
-  .badge-positive { @apply badge bg-positive/15 text-positive; }
-  .badge-negative { @apply badge bg-negative/15 text-negative-fg; }
-  .badge-warning { @apply badge bg-warning/15 text-warning; }
-  .badge-info { @apply badge bg-info/15 text-info-fg; }
-  .badge-neutral { @apply badge bg-surface-3 text-fg-muted; }
 }
 
 /* Recharts tooltips — force readable text colors over inline styles */

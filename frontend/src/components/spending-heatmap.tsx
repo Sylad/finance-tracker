@@ -168,7 +168,7 @@ export function SpendingHeatmap({ byDay, from, to }: Props) {
       tabIndex={0}
       aria-label="Grille des dépenses par jour : flèches gauche et droite pour changer de semaine, haut et bas pour changer de jour"
       onKeyDown={onKeyDown}
-      className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+      className="overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent"
     >
       <div className="inline-block">
         <div role="img" aria-label={summary}>

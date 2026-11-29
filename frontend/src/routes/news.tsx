@@ -202,7 +202,7 @@ export function NewsPage() {
                   aria-labelledby={`${e.slug}-titre`}
                   className={cn(
                     // scroll-mt-20 : sous l'en-tête fixe du téléphone (56 px) ; au bureau, rien de fixe.
-                    'card p-6 scroll-mt-20 lg:scroll-mt-6 focus:outline-none',
+                    'card p-6 scroll-mt-20 lg:scroll-mt-6 focus:outline-hidden',
                     target === e.slug && 'border-accent-bright ring-1 ring-accent-bright',
                   )}
                 >
@@ -225,7 +225,7 @@ export function NewsPage() {
                       className={cn(
                         // Échec dit dans le jeton négatif, jamais dans la couleur du succès (revue UX L47).
                         state === 'ko' ? 'text-negative-fg' : 'text-accent-bright',
-                        '-my-3 lg:-my-0.5 [@media(pointer:coarse)]:-my-3 inline-flex min-h-11 lg:min-h-6 [@media(pointer:coarse)]:min-h-11 shrink-0 items-center gap-1.5 rounded-sm px-1 -mr-1 text-xs font-medium [@media(hover:hover)]:hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-bright',
+                        '-my-3 lg:-my-0.5 pointer-coarse:-my-3 inline-flex min-h-11 lg:min-h-6 pointer-coarse:min-h-11 shrink-0 items-center gap-1.5 rounded-sm px-1 -mr-1 text-xs font-medium [@media(hover:hover)]:hover:underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-bright',
                       )}
                     >
                       <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -245,12 +245,12 @@ export function NewsPage() {
                   </div>
                   <h2
                     id={`${e.slug}-titre`}
-                    className="font-display text-xl font-bold text-fg-bright mb-3 [overflow-wrap:anywhere]"
+                    className="font-display text-xl font-bold text-fg-bright mb-3 wrap-anywhere"
                   >
                     {e.title}
                   </h2>
                   {state === 'ko' && (
-                    <p data-testid="nouveautes-adresse" className="-mt-1 mb-3 text-sm text-fg [overflow-wrap:anywhere]">
+                    <p data-testid="nouveautes-adresse" className="-mt-1 mb-3 text-sm text-fg wrap-anywhere">
                       Adresse de cette nouveauté : <span className="select-all text-accent-bright">{url}</span>
                     </p>
                   )}
@@ -263,7 +263,7 @@ export function NewsPage() {
                   </p>
                   {/* HTML produit par cadence depuis le Markdown du dépôt, texte échappé à la génération. */}
                   <div
-                    className="text-fg leading-relaxed space-y-3 [overflow-wrap:anywhere] [&_a]:text-accent-bright [&_a:hover]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_code]:text-xs [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:rounded"
+                    className="text-fg leading-relaxed space-y-3 wrap-anywhere [&_a]:text-accent-bright [&_a:hover]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_code]:text-xs [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:rounded"
                     dangerouslySetInnerHTML={{ __html: e.html }}
                   />
                   {e.lots.filter((id) => inPlan.has(id)).map((id) => (

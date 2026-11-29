@@ -139,7 +139,7 @@ export function Sidebar() {
             title="Ouvrir la recherche rapide (⌘K / Ctrl+K)"
           >
             <span>Recherche rapide</span>
-            <kbd className="font-sans normal-case text-xs tracking-normal border border-border rounded px-1.5 py-[1px] text-fg-muted">⌘K</kbd>
+            <kbd className="font-sans normal-case text-xs tracking-normal border border-border rounded px-1.5 py-px text-fg-muted">⌘K</kbd>
           </button>
           <div className="px-3 pt-2 text-xs uppercase tracking-[0.14em] text-fg-dim">v2.0</div>
         </div>
@@ -148,7 +148,7 @@ export function Sidebar() {
           data-visible={more ? 'true' : 'false'}
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-surface to-transparent transition-opacity',
+            'pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-surface to-transparent transition-opacity',
             more ? 'opacity-100' : 'opacity-0',
           )}
         />

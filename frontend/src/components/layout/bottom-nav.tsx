@@ -93,11 +93,11 @@ export function BottomNav() {
   return (
     <>
       {open && (
-        // z-[45] : au-dessus de l'en-tête téléphone (z-40), sous la barre du bas (z-50).
-        <div data-testid="all-pages-overlay" className="lg:hidden fixed inset-0 z-[45]">
+        // z-45 : au-dessus de l'en-tête téléphone (z-40), sous la barre du bas (z-50).
+        <div data-testid="all-pages-overlay" className="lg:hidden fixed inset-0 z-45">
           <div
             data-testid="all-pages-backdrop"
-            className="absolute inset-0 bg-bg/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-bg/70 backdrop-blur-xs"
             aria-hidden="true"
             onClick={() => setOpen(false)}
           />

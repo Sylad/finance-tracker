@@ -235,7 +235,7 @@ function SavingsForm({ init, onSave, onCancel, busy }: { init: SavingsAccountInp
   const [form, setForm] = useState<SavingsAccountInput>(init);
   const { dialogRef, initialFocusRef } = useModalDialog(onCancel);
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fade-in" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fade-in" onClick={onCancel}>
       <div
         ref={dialogRef}
         role="dialog"

@@ -63,8 +63,8 @@ export function TxRow({ t, onPickCategory }: { t: Transaction; onPickCategory: (
       <div className="row-start-1 col-start-1 md:row-start-auto md:col-start-auto md:col-span-5 min-w-0 flex items-center gap-2.5">
         <MerchantAvatar merchant={merchant} fallback={t.description} />
         <div className="min-w-0 flex-1">
-          <div className="break-words text-fg font-medium">{merchant?.name ?? t.description}</div>
-          <div className="text-xs text-fg-dim uppercase tracking-wider mt-0.5 break-words">
+          <div className="wrap-break-word text-fg font-medium">{merchant?.name ?? t.description}</div>
+          <div className="text-xs text-fg-dim uppercase tracking-wider mt-0.5 wrap-break-word">
             {merchant ? <><span className="normal-case lowercase italic text-fg-dim">{t.description}</span>{' '}</> : null}
             {categoryLabelFr(t.subcategory || label)}
             {t.isRecurring && <>{' '}<span className="text-accent-bright">·&nbsp;récurrent</span></>}

@@ -155,7 +155,7 @@ describe('<BottomNav /> (L21/t8)', () => {
   it("le voile passe au-dessus de l'en-tête téléphone (z-40) et sous la barre (z-50)", async () => {
     await renderNav();
     await userEvent.click(screen.getByRole('button', { name: 'Plus' }));
-    expect(screen.getByTestId('all-pages-overlay').className).toContain('z-[45]');
+    expect(screen.getByTestId('all-pages-overlay').className).toContain('z-45');
   });
 
   it('libellés français : « Tableau de bord », plus de « Dashboard » (L21/t11)', async () => {

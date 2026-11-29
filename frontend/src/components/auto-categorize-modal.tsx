@@ -124,7 +124,7 @@ export function AutoCategorizeModal({ statementId, onClose }: Props) {
   const totalRuleCount = decisions.filter((d) => d.rulePattern).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs" onClick={onClose}>
       <div
         className="card w-full max-w-3xl max-h-[90vh] flex flex-col p-0 relative"
         onClick={(e) => e.stopPropagation()}

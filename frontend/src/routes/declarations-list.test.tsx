@@ -29,7 +29,7 @@ describe('Déclarations — liste au téléphone (L86)', () => {
   it('R1 — le libellé n\'est jamais tronqué : il passe à la ligne', () => {
     const { label } = renderRow();
     expect(label.className).not.toContain('truncate');
-    expect(label.className).toContain('break-words');
+    expect(label.className).toContain('wrap-break-word');
   });
 
   it('R2 — sous 640 px la ligne est une grille à deux rangées, à plat à partir de sm', () => {

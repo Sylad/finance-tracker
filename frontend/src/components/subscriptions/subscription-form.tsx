@@ -34,7 +34,7 @@ export function SubscriptionForm({
   const { dialogRef, initialFocusRef } = useModalDialog(onCancel);
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto animate-fade-in"
       onClick={onCancel}
     >
       <div
@@ -43,7 +43,7 @@ export function SubscriptionForm({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="card max-w-lg w-full my-8 outline-none"
+        className="card max-w-lg w-full my-8 outline-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3">

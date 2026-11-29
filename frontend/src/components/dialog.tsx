@@ -18,7 +18,7 @@ export function Dialog({ title, description, size = 'max-w-lg', onClose, childre
   const id = useId();
   const { dialogRef } = useModalDialog(onClose);
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto animate-fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto animate-fade-in" onClick={onClose}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -26,7 +26,7 @@ export function Dialog({ title, description, size = 'max-w-lg', onClose, childre
         aria-labelledby={`${id}-title`}
         aria-describedby={description ? `${id}-desc` : undefined}
         tabIndex={-1}
-        className={`card ${size} w-full my-8 outline-none`}
+        className={`card ${size} w-full my-8 outline-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3">

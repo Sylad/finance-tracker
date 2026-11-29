@@ -68,7 +68,7 @@ export function ImportProgressModal({ files, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto animate-fade-in"
       onClick={finished ? onClose : undefined}
     >
       <div className="card max-w-2xl w-full my-8" onClick={(e) => e.stopPropagation()}>

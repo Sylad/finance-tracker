@@ -112,7 +112,7 @@ describe('<IncomePage /> — revue UX L25', () => {
     render(<IncomePage />);
     const label = screen.getByText('VIR LOYER LOCATAIRE DUPONT TRES LONG LIBELLE');
     expect(label.className).not.toContain('truncate');
-    expect(label.className).toMatch(/break-words|line-clamp-2/);
+    expect(label.className).toMatch(/wrap-break-word|line-clamp-2/);
     const meta = screen.getByText('Mensuel').parentElement as HTMLElement;
     // aucun « · » isolé : il est dans le même nœud que l’élément qu’il précède
     expect(Array.from(meta.children).some((n) => n.textContent === '·')).toBe(false);
@@ -137,7 +137,7 @@ describe('<IncomePage /> — revue UX L25', () => {
       expect(label.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(label.className).toContain('min-w-0');
       // retour à la ligne sans débordement, y compris pour une référence sans espace
-      expect(label.className).toContain('break-words');
+      expect(label.className).toContain('wrap-break-word');
       expect(label.className).not.toContain('truncate');
     }
   });

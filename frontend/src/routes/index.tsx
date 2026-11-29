@@ -162,7 +162,7 @@ export function DashboardPage() {
       </div>
 
       {netWorth.data && (
-        <div className="card p-4 sm:p-6 mb-4 md:mb-6 bg-gradient-to-r from-surface to-surface-2/40 [container-type:inline-size]">
+        <div className="card p-4 sm:p-6 mb-4 md:mb-6 bg-linear-to-r from-surface to-surface-2/40 @container">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="min-w-0 max-w-full">
               <div className="stat-label">Patrimoine net</div>
@@ -281,7 +281,7 @@ export function DashboardPage() {
 
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <RecentStatements summaries={summaries} />
-        <div className="order-first md:order-none">
+        <div className="order-first md:order-0">
           <BudgetSnapshot
             budget={budget.data}
             transactions={currentDetail.data?.transactions}
