@@ -2202,6 +2202,7 @@ lots:
     title: "Recharts 2 → 3 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md). Mesure : Vitest et build verts, chaque graphique comparé en capture avant / après"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-29, sha: 07cab164784efa8fd412b2d215047d7c514c5e14 }
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue code 29-11 conforme (bilans/2026-11-29/finance-L193-code.md) ; notes mineures : zIndex de la ligne du zéro de /forecast, clic camembert de /statement non testé", commit: 06b81d4330096af0975586ddf45ab82578e01e09 }
