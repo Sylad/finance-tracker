@@ -2177,13 +2177,17 @@ lots:
     finished: 2026-11-29
   - id: L191
     title: "SDK Anthropic @anthropic-ai/sdk 0.91 → 1.x (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : ruptures d'API relues, helpers forced-tool inchangés en forme. Mesure : Jest vert (expectAutoStrictCall), un import de relevé réel joué en local"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
-    review: { date: 2026-11-29, verdict: "conforme après 1 geste revue de code 29-11 (Opus) : code et dépendances conformes ; majeur : la mesure du lot (import de relevé PDF réel en local sous API 2026-10-21) n'est pas jouée — bilans/2026-11-29/finance-L191-code.md", commit: 74ab29a350dccfd794f0690a3b2f9c1903e4d2fe }
+    review: { date: 2026-11-29, verdict: "conforme import réel joué (voir note du 29-11) : mêmes soldes, totaux et 134 opérations ; écart mineur sur le titulaire, sous-tâche", commit: 74ab29a350dccfd794f0690a3b2f9c1903e4d2fe }
     tasks:
-      - { id: t1, title: Jouer un import de relevé PDF réel en local (local/run.sh) sous SDK 1.14 / API 2026-10-21 et noter le résultat dans la note de montée — avant livraison (revue du 29-11), status: todo }
+      - { id: t1, title: Jouer un import de relevé PDF réel en local (local/run.sh) sous SDK 1.14 / API 2026-10-21 et noter le résultat dans la note de montée — avant livraison (revue du 29-11), status: done }
+      - { id: t2, title: "Titulaire du relevé : l'analyse sous API 2026-10-21 a lu le premier nom de la page 1 (adresse d'un tiers) au lieu du titulaire du compte ; préciser la consigne du titulaire ou le valider", status: dropped }
+    notes:
+      - { date: 2026-11-29, text: "29-11, import réel joué par le lead sous SDK 1.14 / API 2026-10-21, sur une copie des données (port 3099) : relevé La Banque Postale de février 2026, 201 en 54 s ; soldes, totaux et 134 opérations (date, montant) identiques à l'import d'origine, 134/134 catégorisées. Seul écart : titulaire lu sur le premier nom de la page 1 (adresse d'un tiers) au lieu du titulaire du compte — les deux noms figurent sur la page 1." }
+    finished: 2026-11-29
   - id: L192
     title: "React 18 → 19 (frontend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule avec @types/react, TanStack et Testing Library compatibles. Mesure : Vitest et build verts, pages parcourues en navigateur à 390 et 1440 px sans erreur console"
     status: todo
@@ -2216,6 +2220,11 @@ lots:
     finished: 2026-11-29
   - id: L197
     title: "test:e2e rouge : app.e2e-spec.ts attend GET / → « Hello World! » (test du gabarit Nest), route absente (404) ; défaut antérieur à L190 (vu sur 2ef55aa), relevé par la revue de L190"
+    status: todo
+    estimate: 0.25
+    created: 2026-11-29
+  - id: L198
+    title: "Titulaire du relevé : sous l'API Anthropic 2026-10-21 (SDK 1.14, L191), l'analyse a lu le premier nom de la page 1 (adresse d'un tiers) au lieu du titulaire du compte ; préciser la consigne du titulaire dans l'outil d'extraction, ou valider le nom lu"
     status: todo
     estimate: 0.25
     created: 2026-11-29
