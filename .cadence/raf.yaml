@@ -2168,6 +2168,7 @@ lots:
     title: "NestJS 11 → 12 (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule, ruptures d'API relues dans les notes de version. Mesure : build, typecheck, Jest et e2e verts, image démarrée et /api/health qui répond ; note de montée de version (D-9)"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-29, sha: 52b19d7816331b97750ccc33a0b7ccd0410c0cdd }
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; transformeur par AST limité à @nestjs, image node:24-alpine construite et démarrée (/api/health 200) ; 1377 tests avant et après — bilans/2026-11-29/finance-L190-code.md", commit: 5c1e370f01a412b28ef317b27214c9b65580b0c0 }
