@@ -2157,10 +2157,12 @@ lots:
     finished: 2026-11-29
   - id: L189
     title: "Vitest 4 → 5 (frontend, dev) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md), possible depuis Node 24 (exige Node ≥ 22.12). Mesure : npx vitest run vert, même nombre de tests"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme relecture du lead 29-11 : dépendances de dev seules (vitest et coverage-v8 5.1.2) + verrou + note de montée ; config et tests inchangés, 1000/1000", commit: 7773e303f28738d55caeaed99fa3871d50f1f7da }
+    finished: 2026-11-29
   - id: L190
     title: "NestJS 11 → 12 (backend, production) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : montée majeure seule, ruptures d'API relues dans les notes de version. Mesure : build, typecheck, Jest et e2e verts, image démarrée et /api/health qui répond ; note de montée de version (D-9)"
     status: todo
