@@ -108,7 +108,7 @@ Curieux de savoir qui (toi / Claude / le backend) décide de quoi dans le pipeli
 
 | Couche | Tech |
 |---|---|
-| Frontend | React 18 + TypeScript 5 + Vite 5 + Tailwind 3 + TanStack Router/Query + Recharts |
+| Frontend | React 18 + TypeScript 5 + Vite 6 + Tailwind 3 + TanStack Router/Query + Recharts |
 | Backend | NestJS 11 + TypeScript 5 + Anthropic SDK + Multer |
 | IA locale (optionnelle) | Ollama (qwen3) — conseils santé, détection crédits/N×, analyse des dépenses |
 | Storage | JSON local (pas de DB) |

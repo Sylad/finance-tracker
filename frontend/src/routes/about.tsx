@@ -5,7 +5,7 @@ import { BrandMark } from '@/components/brand-mark';
 const STACK = [
   { group: 'Frontend', icon: Palette, items: [
     'React 18 + TypeScript 5',
-    'Vite 5 (dev server + build)',
+    'Vite 6 (dev server + build)',
     'Tailwind CSS 3 + tokens custom',
     'TanStack Router (code-based)',
     'TanStack Query (cache & mutations)',
