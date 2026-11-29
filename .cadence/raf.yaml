@@ -1930,7 +1930,7 @@ lots:
     every: 30
     created: 2026-11-16
     started: 2026-11-29
-    review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant, Node 24 partout ; 2 mineurs corrigés dans c989744 — bilans/2026-11-29/finance-L168-code.md", commit: c9897440e11ea3bff5bdcf9f884bc7c535f10a1c }
+    review: { date: 2026-11-29, verdict: "conforme relecture du lead 29-11 du correctif d667ec4 (test seul : navigation lancée dans act, attendue hors de act ; assertions et délai inchangés ; suite frontend 1000/1000)", commit: d667ec46f0f1a7eaf0a67abd921232c82885d530 }
     finished: 2026-11-29
     notes:
       - { date: 2026-11-29, text: "29-11 : CI frontend rouge au sha c989744 (react-router 1.170 : navigate() attend le rendu → interblocage dans act) ; correctif de test d667ec4 relu par le lead, livré avec le lot" }
