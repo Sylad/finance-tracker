@@ -1928,6 +1928,7 @@ lots:
     status: done
     estimate: 0.5
     every: 30
+    delivered: { date: 2026-11-29, sha: 212da3e5ce581d1e471bfa46a11d6b268f84b207 }
     created: 2026-11-16
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme relecture du lead 29-11 du correctif d667ec4 (test seul : navigation lancée dans act, attendue hors de act ; assertions et délai inchangés ; suite frontend 1000/1000)", commit: d667ec46f0f1a7eaf0a67abd921232c82885d530 }
@@ -2139,6 +2140,7 @@ lots:
     title: "Fiche d'écran dictionnaire-marchands invalide : cadence spec check docs/specs/dictionnaire-marchands/fiche.yaml échoue (✗ C3 : nominal doit être une liste non vide d'étapes) — vu par le run L185 le 26-11 ; mesure : spec check rc 0"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-29, sha: 212da3e5ce581d1e471bfa46a11d6b268f84b207 }
     created: 2026-11-26
     started: 2026-11-26
     review: { date: 2026-11-26, verdict: "conforme — relu par le lead : une ligne YAML mise entre guillemets, aucun mot changé ; spec check rc 0", commit: f34c657410230662336138a723d5a0b7136eb993 }
