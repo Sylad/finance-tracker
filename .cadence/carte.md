@@ -26,3 +26,9 @@
 - Garde de source (`lib/month-label.test.ts`) : fichiers de /loans + modules `@/lib/*` qu'ils importent (hors `month-label` et `utils`) ; interdit le NOM `formatMonth(Short)` (appel, référence, import renommé), l'option `month` textuelle (guillemets ou gabarit), `Intl.DateTimeFormat`, tout nom de mois français en dur. Ses motifs sont eux-mêmes testés sur les contournements connus et sur les usages légitimes.
 - Infobulle de « Charge crédits » testée par un `Tooltip` relais (displayName `Tooltip`, recharts le reconnaît) qui garde ses propriétés : `labelFormatter` est appelé comme l'écran l'appelle.
 - Nouveautés L179 : captures refaites (axe « Mai 26 ») et texte corrigé ; entrée L182 avec deux captures. Compilées à la main au format de cadence news.
+
+## Décisions (L188 — TypeScript 6 et CLI Nest 12, backend)
+- `backend/tsconfig.json` (type-check, specs comprises) : plus de `baseUrl` ; `rootDir: ".."` (une spec importe `frontend/src/lib/merchant-key.ts`) ; `types: ["node", "jest"]` (TS 6 : `types` vide par défaut). `tsconfig.build.json` : `rootDir: ./src`, `include: ["src"]`, `types: ["node"]` → `dist/main.js` inchangé. Garde : `src/build-config.spec.ts`. Base figée `tsc-backend` toujours `{}`.
+- Nest CLI 12 confine `outDir` au projet : le test L49 (`demo-fixtures-build.spec.ts`) passe une copie de `nest-cli.json` avec `allowOutsidePaths: true` ; le `nest-cli.json` du dépôt reste confiné.
+- `overrides` npm du backend : `glob ^14.0.6`, `test-exclude > minimatch ^11.0.9` (failles modérées de Jest 30, sans correctif amont) → `npm audit` complet à 0. À retirer quand Jest passera à glob ≥ 14.0.2.
+- Note de montée : `docs/montees/2026-11-29-typescript-5-9-vers-6.md`. À propos et README : « NestJS 11 + TypeScript 6 » (le frontend reste en TypeScript 5).

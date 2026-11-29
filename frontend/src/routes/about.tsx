@@ -13,7 +13,7 @@ const STACK = [
     'Lucide (icônes)',
   ]},
   { group: 'Backend', icon: Server, items: [
-    'NestJS 11 + TypeScript 5',
+    'NestJS 11 + TypeScript 6',
     'Stockage JSON local (pas de DB)',
     'Anthropic SDK (claude-sonnet-5-5)',
     'Multer (upload PDF)',
