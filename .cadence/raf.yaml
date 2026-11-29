@@ -2147,11 +2147,13 @@ lots:
     finished: 2026-11-26
   - id: L188
     title: "TypeScript 5.9 → 6.0, puis @nestjs/cli et @nestjs/schematics 12 (backend) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : TS 6 refuse baseUrl et exige rootDir explicite (TS5101, TS5011), donc backend/tsconfig.json (figé par configs: de l'analyse) change ; compilateur du dist de production. Mesure : build, typecheck et Jest verts, npm audit complet backend 0 modérée (les 19 glob/minimatch de dev)"
-    status: doing
+    status: done
     estimate: 1
     config: true
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; note mineure : la note de montée range typeRoots au lot suivant alors que L188 le pose — bilans/2026-11-29/finance-L188-code.md", commit: 6adc0923c53993b79ddd20c3d510d32a1f77ce74 }
+    finished: 2026-11-29
   - id: L189
     title: "Vitest 4 → 5 (frontend, dev) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md), possible depuis Node 24 (exige Node ≥ 22.12). Mesure : npx vitest run vert, même nombre de tests"
     status: todo
@@ -2189,10 +2191,11 @@ lots:
     created: 2026-11-29
   - id: L196
     title: "TypeScript 5.9 → 6.0.3, @nestjs/cli 12.0.15 et @nestjs/schematics 12.0.17 au backend (suite de L188, qui n'a pu livrer que les tsconfig : lot config: true) — overrides npm glob ^14.0.6 et minimatch ^11.0.9 sous test-exclude (audit complet à 0), passage par --config avec allowOutsidePaths: true dans le test L49, README et page À propos à « TypeScript 6 », cas de test des versions de package.json ; tout mesuré au premier passage de L188 (009ff76) ; npm ci avant les tests"
-    status: todo
+    status: doing
     estimate: 0.5
     after: [ L188 ]
     created: 2026-11-29
+    started: 2026-11-29
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
