@@ -6,7 +6,7 @@ App perso de suivi financier perso : instance aux vraies données en local sur B
 
 | | |
 |---|---|
-| Backend | NestJS 11 sur port `3000`, préfixe `/api` |
+| Backend | NestJS 12 sur port `3000`, préfixe `/api` |
 | Frontend | React 18 + Vite + TanStack Router/Query sur port `4200` (nginx) |
 | Stockage | JSON local dans `data/` (statements/, yearly/, uploads/, snapshots/) |
 | Auth | PIN guard global (Bearer token) — toutes routes sauf `/health` et `/events` |
@@ -153,9 +153,10 @@ CORS_ORIGIN=http://localhost:4200
 ## Stack précise
 
 - React 18.3 · Vite 6 · TanStack Router 1.78 · TanStack Query 5.59 · Recharts 2.13 · Tailwind 3.4 · Lucide
-- NestJS 11 · Anthropic SDK 0.91 · multer 2 · uuid 14
+- NestJS 12 · Anthropic SDK 0.91 · multer 2 · uuid 14
 - Docker multi-stage (`node:24-alpine` builder → `nginx:alpine` runtime côté frontend)
 - Image backend (L185) : l'étape finale réinstalle les seules dépendances de production (`npm ci --omit=dev`), jamais le `node_modules` du builder — aucun jest, `@nestjs/cli` ni typescript dans l'image (529 → 254 Mo). Elle démarre par `node dist/main` (`nest start` est un outil de dev). Un module importé par `src/` doit donc être dans `dependencies`, sinon l'image plante au démarrage alors que les tests passent.
+- NestJS 12 (L190) : les paquets `@nestjs/*` sont ESM seuls, chargés depuis notre CommonJS par `require(esm)`. L'appli tourne dès Node 22.12 ; Jest, lui, n'y arrive que sur **Node ≥ 24.9 avec `--experimental-vm-modules`** — d'où les scripts `npm test*` qui lancent `node --experimental-vm-modules … node_modules/jest/bin/jest.js`. `npx jest` nu, ou Node 22, fait échouer 47 suites (« Must use import to load ES Module »). Note de montée : `docs/montees/2026-11-29-nestjs-11-vers-12.md`.
 - Image frontend : plus de contournement rollup musl depuis vite 6 (L185) ; le lockfile porte `@rollup/rollup-linux-x64-musl` et `npm ci` l'installe sous Alpine.
 
 ## Règles projet (durables)

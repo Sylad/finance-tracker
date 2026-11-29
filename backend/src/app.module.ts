@@ -71,6 +71,8 @@ export class AppModule implements NestModule {
     consumer
       .apply(DemoModeMiddleware)
       .exclude({ path: 'health', method: RequestMethod.ALL })
-      .forRoutes('*');
+      // Nest 12 / path-to-regexp 8 : '{*path}' plutôt que '*' (sinon LegacyRouteConverter
+      // avertit au démarrage et convertit lui-même en '/api/{*path}', L190).
+      .forRoutes('{*path}');
   }
 }
