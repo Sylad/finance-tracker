@@ -47,7 +47,7 @@ const seenOnlyOldest = () =>
     JSON.stringify({ date: '2026-09-28', slugs: ['a'], seen: ['a'], at: '2026-09-28T08:00:00.000Z' }),
   );
 
-async function renderAt(path: string, Component: () => JSX.Element) {
+async function renderAt(path: string, Component: () => React.JSX.Element) {
   const rootRoute = createRootRoute({ component: Component });
   const router = createRouter({
     routeTree: rootRoute,

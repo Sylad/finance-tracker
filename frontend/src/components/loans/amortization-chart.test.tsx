@@ -16,7 +16,7 @@ vi.mock('recharts', async (importOriginal) => {
   (actual.Line as unknown as { defaultProps: Record<string, unknown> }).defaultProps.isAnimationActive = false;
   return {
     ...actual,
-    ResponsiveContainer: ({ children }: { children: React.ReactElement }) =>
+    ResponsiveContainer: ({ children }: { children: React.ReactElement<{ width?: number; height?: number }> }) =>
       cloneElement(children, { width: 600, height: 200 }),
   };
 });

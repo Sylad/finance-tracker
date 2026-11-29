@@ -7,7 +7,7 @@ App perso de suivi financier perso : instance aux vraies données en local sur B
 | | |
 |---|---|
 | Backend | NestJS 12 sur port `3000`, préfixe `/api` |
-| Frontend | React 18 + Vite + TanStack Router/Query sur port `4200` (nginx) |
+| Frontend | React 19 + Vite + TanStack Router/Query sur port `4200` (nginx) |
 | Stockage | JSON local dans `data/` (statements/, yearly/, uploads/, snapshots/) |
 | Auth | PIN guard global (Bearer token) — toutes routes sauf `/health` et `/events` |
 | AI | Anthropic SDK — modèle `claude-sonnet-5-5`, two-phase tool-use (extract_transactions → analyze_finances) |
@@ -139,7 +139,7 @@ CORS_ORIGIN=http://localhost:4200
 
 ## Conventions code
 
-- Frontend : React 18, TypeScript strict, TanStack Router code-based (pas de file-based routing), TanStack Query pour data fetching, Tailwind CSS + tokens HSL custom (slate + emerald).
+- Frontend : React 19, TypeScript strict, TanStack Router code-based (pas de file-based routing), TanStack Query pour data fetching, Tailwind CSS + tokens HSL custom (slate + emerald).
 - Backend : NestJS modules dans `src/modules/{feature}/`, services + controllers + DTOs.
 - Stockage : `StorageService` lit/écrit JSON avec snapshots automatiques avant écriture. Les bilans annuels s'archivent automatiquement le 1er janvier (mois passés déplacés dans `statements/archive/`).
 
@@ -152,12 +152,13 @@ CORS_ORIGIN=http://localhost:4200
 
 ## Stack précise
 
-- React 18.3 · Vite 6 · TanStack Router 1.78 · TanStack Query 5.59 · Recharts 2.13 · Tailwind 3.4 · Lucide
+- React 19.3 · Vite 6 · TanStack Router 1.78 · TanStack Query 5.59 · Recharts 2.13 · Tailwind 3.4 · Lucide
 - NestJS 12 · Anthropic SDK 1.14 · multer 2 · uuid 14
 - SDK Anthropic 1.x (L191) : il envoie `anthropic-version: 2026-10-21` et la clé en `Authorization: Bearer`. Sur cette version d'API, `temperature` / `top_p` / `top_k` sont refusés (400), un bloc `document` ne va que dans un message `user`, un client ne prend qu'un identifiant (`apiKey` seul ici). Note de montée : `docs/montees/2026-11-29-anthropic-sdk-0-91-vers-1.md`.
 - Docker multi-stage (`node:24-alpine` builder → `nginx:alpine` runtime côté frontend)
 - Image backend (L185) : l'étape finale réinstalle les seules dépendances de production (`npm ci --omit=dev`), jamais le `node_modules` du builder — aucun jest, `@nestjs/cli` ni typescript dans l'image (529 → 254 Mo). Elle démarre par `node dist/main` (`nest start` est un outil de dev). Un module importé par `src/` doit donc être dans `dependencies`, sinon l'image plante au démarrage alors que les tests passent.
 - NestJS 12 (L190) : les paquets `@nestjs/*` sont ESM seuls, chargés depuis notre CommonJS par `require(esm)` de Node (l'appli tourne dès Node 22.12). Jest, lui, ne sait les `require` que sur Node ≥ 24.9 avec `--experimental-vm-modules` : la config Jest (`package.json` et `test/jest-e2e.json`) les fait donc passer par `backend/jest/nest-esm-to-cjs.mjs` (`transformIgnorePatterns` : `/node_modules/(?!@nestjs/)`), qui les recompile en CommonJS avec `typescript.transpileModule` (identifiant `require` propre au module renommé, `import.meta.url` remplacé par l'URL du fichier). `npm test` reste `jest` et passe sous Node 22 (porte, Big-Blue) comme 24 (CI). Retirer ce transformeur = 47 suites rouges sous Node 22. Note de montée : `docs/montees/2026-11-29-nestjs-11-vers-12.md`.
+- React 19 (L192) : `package.json` force `react-is` 19 sous Recharts 2 (`overrides`), dont la copie en 18 ne reconnaît pas les éléments de React 19 (un fragment autour d'une série serait ignoré sans erreur) ; gardé par `src/lib/recharts-react-is.test.tsx`, à retirer avec Recharts 3. Types : `React.JSX.Element`, jamais `JSX.Element` global. Note de montée : `docs/montees/2026-11-29-react-18-vers-19.md`.
 - Image frontend : plus de contournement rollup musl depuis vite 6 (L185) ; le lockfile porte `@rollup/rollup-linux-x64-musl` et `npm ci` l'installe sous Alpine.
 
 ## Règles projet (durables)
