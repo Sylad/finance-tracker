@@ -318,10 +318,10 @@ function TrajectoireCard({ block }: { block: HealthBlockResult }) {
           aria-label={`Encours actuel ${formatEUR(chartData[0].value)}, projeté ${formatEUR(chartData[1].value)}${horizonMonths !== null ? ` à ${horizonMonths} mois` : ''}`}
         >
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
+            <LineChart accessibilityLayer={false} data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
               <XAxis dataKey="label" padding={{ left: 24, right: 24 }} interval={0} tick={chartTick} axisLine={false} tickLine={false} />
               <YAxis hide />
-              <Tooltip {...chartTooltipProps} formatter={(v: number) => [formatEUR(v), 'Encours']} />
+              <Tooltip {...chartTooltipProps} formatter={(v) => [formatEUR(Number(v)), 'Encours']} />
               <Line
                 type="monotone"
                 dataKey="value"

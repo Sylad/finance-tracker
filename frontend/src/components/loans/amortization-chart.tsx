@@ -10,7 +10,7 @@ import {
   Legend,
   CartesianGrid,
 } from 'recharts';
-import { CHART_FONT_SIZE, chartTickCurrentColor, chartLegendStyle } from '@/lib/chart-theme';
+import { CHART_FONT_SIZE, chartTickCurrentColor, chartLegendStyle, legendInSeriesOrder } from '@/lib/chart-theme';
 import type { Loan } from '@/types/api';
 import { formatEURCompact, formatEURRounded } from '@/lib/utils';
 import { monthAxisLabel, monthLabel } from '@/lib/month-label';
@@ -73,7 +73,7 @@ export function AmortizationChart({ loan }: Props) {
         <>
           <div className="mt-2 h-48">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
+              <LineChart accessibilityLayer={false} data={data} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="2 4" stroke="rgba(255,255,255,0.05)" />
                 <XAxis
                   dataKey="month"
@@ -101,7 +101,7 @@ export function AmortizationChart({ loan }: Props) {
                     return active && point ? <AmortizationTooltip point={point} /> : null;
                   }}
                 />
-                <Legend wrapperStyle={chartLegendStyle} />
+                <Legend wrapperStyle={chartLegendStyle} itemSorter={legendInSeriesOrder(['prevu', 'reel'])} />
                 <Line type="monotone" dataKey="prevu" name="Prévu" stroke="#94a3b8" strokeWidth={1.5} dot={false} />
                 <Line
                   type="monotone"

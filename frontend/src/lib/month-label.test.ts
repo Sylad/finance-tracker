@@ -103,6 +103,7 @@ describe('L182 — /loans n’écrit les mois que par le formateur partagé', ()
       expect(code).toMatch(/tickFormatter=\{monthAxisLabel\}/);
     }
     const charge = readFileSync(resolve(loanDir, 'loans-monthly-chart.tsx'), 'utf8');
-    expect(charge).toMatch(/labelFormatter=\{monthLabel\}/);
+    // Recharts 3 type l'étiquette en ReactNode (L193) : `monthLabel` est appelé via String().
+    expect(charge).toMatch(/labelFormatter=\{\((\w+)\) => monthLabel\(String\(\1\)\)\}/);
   });
 });

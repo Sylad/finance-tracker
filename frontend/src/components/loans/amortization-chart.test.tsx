@@ -11,11 +11,15 @@ import { monthAxisLabel, monthLabel } from '@/lib/month-label';
 // sans aucun tracé. On lui donne une taille fixe pour lire les chemins SVG.
 vi.mock('recharts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('recharts')>();
-  const { cloneElement } = await import('react');
-  // Sans animation, les points (dot) sont dessinés tout de suite.
-  (actual.Line as unknown as { defaultProps: Record<string, unknown> }).defaultProps.isAnimationActive = false;
+  const { cloneElement, createElement } = await import('react');
+  // Sans animation, les points (dot) sont dessinés tout de suite. Recharts 3 n'a plus de
+  // `defaultProps` (L193) : on enveloppe <Line>, qui s'inscrit dans le graphique par son
+  // contexte et non par son type d'élément.
+  const Line = (props: React.ComponentProps<typeof actual.Line>) =>
+    createElement(actual.Line, { ...props, isAnimationActive: false });
   return {
     ...actual,
+    Line,
     ResponsiveContainer: ({ children }: { children: React.ReactElement<{ width?: number; height?: number }> }) =>
       cloneElement(children, { width: 600, height: 200 }),
   };
@@ -472,9 +476,14 @@ describe('Graphique d’amortissement — écriture des mois et des montants (L1
   /** Espaces insécables d'Intl (avant €, séparateur de milliers) → espace simple. */
   const sp = (t: string) => t.replace(/[\u00a0\u202f]/g, ' ');
   const xTicks = (c: HTMLElement) =>
-    [...c.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')].map((t) => t.textContent ?? '');
+    [...c.querySelectorAll('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value')].map((t) => t.textContent ?? '');
+  /** Le <text> d'une graduation de l'axe `axis` dont le texte vaut `label`. */
+  const tickText = (c: HTMLElement, axis: 'x' | 'y', label: string) =>
+    [...c.querySelectorAll(`.recharts-${axis}Axis-tick-labels .recharts-cartesian-axis-tick-value`)].find(
+      (t) => t.textContent === label,
+    );
   const yTicks = (c: HTMLElement) =>
-    [...c.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value')].map((t) => t.textContent ?? '');
+    [...c.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')].map((t) => t.textContent ?? '');
 
   /** Capital à centimes : 5 432,67 € restant après janvier. */
   const aCentimes = (): Loan => {
@@ -540,30 +549,27 @@ describe('Graphique d’amortissement — écriture des mois et des montants (L1
 
   it('le point de juillet est dessiné à l’abscisse de juillet, au niveau de 0 €', () => {
     const { container } = open(juilletHorsTableau());
-    const tick = [...container.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick')].find(
-      (t) => t.textContent === monthAxisLabel('2026-07'),
-    );
+    // Recharts 3.4+ (L193) : les étiquettes d'axe vivent dans leur propre couche
+    // (`.recharts-xAxis-tick-labels`), hors du <g> `.recharts-xAxis` ; la classe
+    // `recharts-cartesian-axis-tick-value` est portée par le <text> lui-même.
+    const tick = tickText(container, 'x', monthAxisLabel('2026-07'));
     expect(tick).toBeDefined();
-    const tickX = Number(tick!.querySelector('text')!.getAttribute('x'));
+    const tickX = Number(tick!.getAttribute('x'));
     const dots = [...container.querySelectorAll('circle[fill="#10b981"]')];
     const last = dots.map((d) => ({ x: Number(d.getAttribute('cx')), y: Number(d.getAttribute('cy')) })).sort((a, b) => a.x - b.x).at(-1)!;
     expect(last.x).toBeCloseTo(tickX, 0);
     // 0 € : le bas de la zone de tracé, là où est la graduation « 0 € ».
-    const zero = [...container.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick')].find(
-      (t) => t.textContent === formatEURCompact(0),
-    )!;
-    expect(last.y).toBeCloseTo(Number(zero.querySelector('text')!.getAttribute('y')), 0);
+    const zero = tickText(container, 'y', formatEURCompact(0))!;
+    expect(last.y).toBeCloseTo(Number(zero.getAttribute('y')), 0);
   });
 
-  it('branchement de l’infobulle : survoler le graphique affiche l’infobulle du mois survolé', () => {
+  it('branchement de l’infobulle : survoler le graphique affiche l’infobulle du mois survolé', async () => {
     const { container } = open(juilletHorsTableau());
-    const tick = [...container.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick')].find(
-      (t) => t.textContent === monthAxisLabel('2026-07'),
-    )!;
-    const x = Number(tick.querySelector('text')!.getAttribute('x'));
+    const x = Number(tickText(container, 'x', monthAxisLabel('2026-07'))!.getAttribute('x'));
     expect(screen.queryByTestId('amortization-tooltip')).toBeNull();
     fireEvent.mouseMove(container.querySelector('.recharts-wrapper')!, { clientX: x, clientY: 80 });
-    const tip = sp(screen.getByTestId('amortization-tooltip').textContent ?? '');
+    // Recharts 3 traite le survol à l'image suivante (requestAnimationFrame, L193).
+    const tip = sp((await screen.findByTestId('amortization-tooltip')).textContent ?? '');
     expect(tip.startsWith('juillet 2026')).toBe(true);
     expect(tip).toContain('Prévu : 0 € (pas d’échéance ce mois)');
     expect(tip).toContain('Réel (estimé) : 0 €');

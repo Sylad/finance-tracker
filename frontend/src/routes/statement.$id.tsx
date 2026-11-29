@@ -33,6 +33,7 @@ import {
 } from '@/types/api';
 import { usePageTitleDetail } from '@/components/layout/page-title';
 import { formatEUR, formatMonth, cn, chartTooltipProps, prevMonthId } from '@/lib/utils';
+import { pieEntry } from '@/lib/pie-sector';
 import { transactionMatchesSearch } from '@/lib/category-label';
 
 interface AnomalyDto {
@@ -272,7 +273,7 @@ export function StatementDetailPage() {
               {/* Le camembert double la liste de catégories ci-dessous : masqué aux lecteurs d'écran et hors tabulation (WCAG 1.1.1, 4.1.2). */}
               <div className="h-44" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
+                  <PieChart accessibilityLayer={false}>
                     <Pie
                       rootTabIndex={-1}
                       data={categoryBreakdown}
@@ -283,9 +284,7 @@ export function StatementDetailPage() {
                       innerRadius={45}
                       outerRadius={75}
                       paddingAngle={2}
-                      onClick={(d) =>
-                        setActiveCat((cur) => (cur === d.category ? null : d.category as TransactionCategory))
-                      }
+                      onClick={(d) => setActiveCat((cur) => { const cat = pieEntry<{ category: TransactionCategory }>(d).category; return cur === cat ? null : cat; })}
                     >
                       {categoryBreakdown.map((b) => (
                         <Cell
@@ -300,7 +299,7 @@ export function StatementDetailPage() {
                     </Pie>
                     <Tooltip
                       {...chartTooltipProps}
-                      formatter={(v: number, name: string) => [formatEUR(v), name]}
+                      formatter={(v, name) => [formatEUR(Number(v)), String(name)]}
                     />
                   </PieChart>
                 </ResponsiveContainer>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CHART_FONT_SIZE, chartTick, chartTickCurrentColor, chartLegendStyle } from './chart-theme';
+import { CHART_FONT_SIZE, chartTick, chartTickCurrentColor, chartLegendStyle, legendInSeriesOrder } from './chart-theme';
 import { chartTooltipProps } from './utils';
 
 /**
@@ -77,5 +77,12 @@ describe('taille du texte des graphiques (L170)', () => {
     const bad = "tick={{ fill: 'x', fontSize: 9 }}";
     const hits = [...bad.matchAll(/fontSize\s*[:=]\s*\{?\s*(\d+(?:\.\d+)?)/g)].filter((m) => Number(m[1]) < MIN);
     expect(hits).toHaveLength(1);
+  });
+});
+
+describe('L193 — legendInSeriesOrder (ordre de légende de Recharts 2)', () => {
+  it('rend le rang de la série, une série inconnue en dernier', () => {
+    const sort = legendInSeriesOrder(['klarna', 'alma', 'cetelem']);
+    expect(['cetelem', 'alma', 'klarna', 'autre'].map((k) => sort({ dataKey: k }))).toEqual([2, 1, 0, 3]);
   });
 });

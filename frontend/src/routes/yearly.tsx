@@ -175,7 +175,7 @@ export function YearlyPage() {
                 aria-label={summarizeTrend('Progression du score', summary.scoreProgression.map((s) => ({ label: formatMonthShort(s.month, summary.year), value: s.score })))}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={summary.scoreProgression.map((s) => ({
+                  <AreaChart accessibilityLayer={false} data={summary.scoreProgression.map((s) => ({
                     label: formatMonthShort(s.month, summary.year),
                     score: s.score,
                   }))} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
@@ -233,10 +233,10 @@ export function YearlyPage() {
                 aria-label={summarizeInOut(cashFlow)}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={cashFlow} margin={{ top: 5, right: 5, bottom: 0, left: -10 }}>
+                  <LineChart accessibilityLayer={false} data={cashFlow} margin={{ top: 5, right: 5, bottom: 0, left: -10 }}>
                     <XAxis dataKey="label" tick={chartTick} axisLine={false} tickLine={false} />
                     <YAxis tick={chartTick} axisLine={false} tickLine={false} width={64} allowDecimals={false} tickFormatter={formatEURCompact} />
-                    <Tooltip {...chartTooltipProps} formatter={(v: number) => formatEUR(v)} />
+                    <Tooltip {...chartTooltipProps} formatter={(v) => formatEUR(Number(v))} />
                     <Legend content={<CashFlowLegend />} />
                     <Line type="monotone" name="Entrées" dataKey="credits" stroke="hsl(160 84% 50%)" strokeWidth={2} dot={{ r: 3 }} />
                     <Line type="monotone" name="Sorties" dataKey="debits" stroke="hsl(0 84% 60%)" strokeWidth={2} strokeDasharray="6 4" dot={<SquareDot />} />

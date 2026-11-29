@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend } from 'recharts';
-import { chartTick, chartLegendStyle } from '@/lib/chart-theme';
+import { chartTick, chartLegendStyle, legendInSeriesOrder } from '@/lib/chart-theme';
 import type { Loan } from '@/types/api';
 import { formatEUR, formatEURCompact, chartTooltipProps } from '@/lib/utils';
 import { monthAxisLabel, monthLabel } from '@/lib/month-label';
@@ -75,7 +75,7 @@ export function LoansMonthlyChart({ loans, statementMonths }: { loans: Loan[]; s
         aria-label={`Charge mensuelle de ${visibleLoans.length} ${visibleLoans.length > 1 ? 'crédits' : 'crédit'} sur les 12 derniers mois : ${visibleLoans.map((l) => seriesName(l.id)).join(', ')}. ${uncoveredCount > 0 ? `${uncoveredCount} mois sans relevé (montant inconnu). ` : ''}Montants détaillés dans le tableau qui suit.`}
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={data} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
             <XAxis
               dataKey="month"
               tick={chartTick}
@@ -90,11 +90,11 @@ export function LoansMonthlyChart({ loans, statementMonths }: { loans: Loan[]; s
             />
             <Tooltip
               {...chartTooltipProps}
-              labelFormatter={monthLabel}
-              formatter={(v: number, name: string) => [formatEUR(v), seriesName(name)]}
+              labelFormatter={(m) => monthLabel(String(m))}
+              formatter={(v, name) => [formatEUR(Number(v)), seriesName(String(name))]}
             />
             <Legend
-              wrapperStyle={{ ...chartLegendStyle, paddingTop: 8 }}
+              wrapperStyle={{ ...chartLegendStyle, paddingTop: 8 }} itemSorter={legendInSeriesOrder(visibleLoans.map((l) => l.id))}
               formatter={(value: string) => <span className="text-fg-muted">{seriesName(value)}</span>}
             />
             {visibleLoans.map((loan, i) => (

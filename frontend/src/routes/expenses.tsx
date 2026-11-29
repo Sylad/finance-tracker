@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { LoadingState, EmptyState, ErrorState } from '@/components/loading-state';
 import { CATEGORY_LABELS, type StatementSummary, type TransactionCategory } from '@/types/api';
 import { formatEUR, formatDate, formatMonth, cn, chartTooltipProps } from '@/lib/utils';
+import { pieEntry } from '@/lib/pie-sector';
 
 interface ExpenseTx { id: string; date: string; description: string; amount: number }
 interface Breakdown {
@@ -184,7 +185,7 @@ export function ExpensesPage() {
             {/* Le camembert double la légende cliquable ci-dessous : masqué aux lecteurs d'écran et hors tabulation (WCAG 1.1.1, 4.1.2). */}
             <div className="h-64" aria-hidden="true">
               <ResponsiveContainer>
-                <PieChart>
+                <PieChart accessibilityLayer={false}>
                   <Pie
                     rootTabIndex={-1}
                     data={slices}
@@ -193,7 +194,7 @@ export function ExpensesPage() {
                     cx="50%" cy="50%"
                     innerRadius={50} outerRadius={85}
                     paddingAngle={2}
-                    onClick={(d) => setActiveSlice((cur) => (cur === (d as { id?: string }).id ? null : (d as { id?: string }).id ?? null))}
+                    onClick={(d) => setActiveSlice((cur) => { const id = pieEntry<{ id: string }>(d).id; return cur === id ? null : id; })}
                   >
                     {slices.map((s) => (
                       <Cell

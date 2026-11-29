@@ -16,3 +16,16 @@ export const chartTickCurrentColor = { fill: 'currentColor', fontSize: CHART_FON
 
 /** Conteneur de `<Legend />` (`wrapperStyle`). */
 export const chartLegendStyle = { fontSize: CHART_FONT_SIZE } as const;
+
+/**
+ * `itemSorter` de `<Legend />` qui garde l'ordre des séries dessinées (L193).
+ * Recharts 3 trie la légende par nom (`itemSorter: 'value'` par défaut), Recharts 2
+ * suivait l'ordre des séries ; `null` ne trie pas mais l'ordre peut alors varier
+ * d'un rendu à l'autre. Une entrée inconnue passe en dernier.
+ */
+export function legendInSeriesOrder(dataKeys: readonly string[]) {
+  return (item: { dataKey?: unknown }): number => {
+    const i = dataKeys.indexOf(String(item.dataKey));
+    return i === -1 ? dataKeys.length : i;
+  };
+}

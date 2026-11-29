@@ -2,7 +2,7 @@
 // d'écran (aria-hidden) et sorti de l'ordre de tabulation (rootTabIndex=-1), sinon c'est un
 // arrêt de tabulation muet (WCAG 1.1.1, 2.4.3, 4.1.2). La légende garde l'information.
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ExpensesPage } from './expenses';
 
@@ -24,7 +24,19 @@ vi.mock('@/lib/api', () => ({
 vi.mock('recharts', () => ({
   PieChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   // Comme le <g> racine de recharts : tabindex 0 par défaut, rootTabIndex sinon.
-  Pie: ({ rootTabIndex = 0 }: { rootTabIndex?: number }) => <svg data-testid="camembert" tabIndex={rootTabIndex} />,
+  // Un clic sur le camembert reçoit un secteur à la forme de Recharts 3 (L193) : la donnée
+  // d'origine dans `payload`, et AUCUN `id` au premier niveau (Recharts 3 le retire).
+  Pie: ({ rootTabIndex = 0, data = [], onClick }: {
+    rootTabIndex?: number;
+    data?: { id: string; label: string; value: number }[];
+    onClick?: (sector: { name: string; value: number; payload: unknown }) => void;
+  }) => (
+    <svg
+      data-testid="camembert"
+      tabIndex={rootTabIndex}
+      onClick={() => data[0] && onClick?.({ name: data[0].label, value: data[0].value, payload: data[0] })}
+    />
+  ),
   Cell: () => null, Tooltip: () => null,
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -42,5 +54,20 @@ describe('ExpensesPage — camembert et clavier (L169)', () => {
     const legend = screen.getAllByRole('button').filter((b) => /100,0 %/.test(b.textContent ?? ''));
     expect(legend.length).toBeGreaterThan(0);
     expect(legend[0].closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('un clic sur une part du camembert sélectionne la ligne de légende (L193, forme de Recharts 3)', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ExpensesPage />
+      </QueryClientProvider>,
+    );
+    const pie = await screen.findByTestId('camembert');
+    const legend = screen.getAllByRole('button').filter((b) => /100,0 %/.test(b.textContent ?? ''))[0];
+    expect(legend.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(pie);
+    expect(legend.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(pie);
+    expect(legend.getAttribute('aria-pressed')).toBe('false');
   });
 });

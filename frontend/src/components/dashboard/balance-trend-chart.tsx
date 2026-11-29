@@ -32,12 +32,12 @@ export function BalanceTrendChart({
           aria-label={summarizeTrend('Solde de clôture', series.map((p) => ({ label: p.label, value: p.balance })), formatEUR)}
         >
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={series} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
+            <LineChart accessibilityLayer={false} data={series} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
               <XAxis dataKey="label" tick={chartTick} axisLine={false} tickLine={false} />
               <YAxis tick={chartTick} axisLine={false} tickLine={false} width={64} allowDecimals={false} tickFormatter={formatEURCompact} />
               <Tooltip
                 {...chartTooltipProps}
-                formatter={(v: number) => [formatEUR(v), 'Solde']}
+                formatter={(v) => [formatEUR(Number(v)), 'Solde']}
               />
               <Line type="monotone" dataKey="balance" stroke="hsl(217 91% 60%)" strokeWidth={2} dot={{ r: 3, fill: 'hsl(217 91% 60%)' }} />
             </LineChart>

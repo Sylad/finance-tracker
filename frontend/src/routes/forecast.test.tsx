@@ -15,6 +15,7 @@ vi.mock('recharts', () => {
   const Nop = () => null;
   return {
     ComposedChart: Nop, Bar: Nop, Line: Nop, XAxis: Nop, YAxis: Nop, Tooltip: Nop, ReferenceLine: Nop,
+    DefaultZIndexes: { bar: 300 },
     ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   };
 });

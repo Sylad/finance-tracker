@@ -156,3 +156,14 @@ describe('L182 — une seule forme de mois hors de l’axe', () => {
     }
   });
 });
+
+describe('L193 — légende dans l’ordre des séries (comme Recharts 2), pas par nom', () => {
+  it('« Zeta » dessiné en premier reste premier dans la légende', async () => {
+    const zeta = loan('z', 'Zeta', 'ZETA', [100]);
+    const alpha = loan('al', 'Alpha', 'ALPHA', [200]);
+    const { container } = render(<LoansMonthlyChart loans={[zeta, alpha]} />);
+    await screen.findAllByText('Alpha');
+    const items = [...container.querySelectorAll('.recharts-legend-item-text')].map((e) => e.textContent);
+    expect(items).toEqual(['Zeta', 'Alpha']);
+  });
+});

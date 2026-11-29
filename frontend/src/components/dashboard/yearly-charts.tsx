@@ -38,7 +38,7 @@ export function YearlyCharts({ data }: { data: YearlyData }) {
           aria-label={summarizeInOut(data.monthly.map((m) => ({ label: monthLabel(m.month), credits: m.credits, debits: m.debits })))}
         >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.monthly}>
+            <BarChart accessibilityLayer={false} data={data.monthly}>
               <XAxis
                 dataKey="month"
                 tick={chartTick}
@@ -47,8 +47,8 @@ export function YearlyCharts({ data }: { data: YearlyData }) {
               <YAxis tick={chartTick} width={64} allowDecimals={false} tickFormatter={formatEURCompact} />
               <Tooltip
                 {...chartTooltipProps}
-                labelFormatter={monthLabel}
-                formatter={(v: number, name: string) => [formatEUR(v), name]}
+                labelFormatter={(m) => monthLabel(String(m))}
+                formatter={(v, name) => [formatEUR(Number(v)), String(name)]}
               />
               <Bar dataKey="credits" name="Entrées" fill={CREDIT_FILL} />
               <Bar dataKey="debits" name="Sorties" fill={DEBIT_FILL} />

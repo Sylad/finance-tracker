@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ComposedChart, Bar, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, ReferenceLine } from 'recharts';
+import { ComposedChart, Bar, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, ReferenceLine, DefaultZIndexes } from 'recharts';
 import { chartTick } from '@/lib/chart-theme';
 import { Link } from '@tanstack/react-router';
 import { useForecast } from '@/lib/queries';
@@ -23,6 +23,9 @@ const LEGEND: { type: DeclarationType; label: string }[] = [
 ];
 
 const HORIZONS = [3, 6, 12] as const;
+
+/** Ligne du zéro sous les barres, comme en Recharts 2 (ordre du code) ; Recharts 3 la mettrait devant (L193). */
+const ZERO_LINE_Z_INDEX = DefaultZIndexes.bar - 1;
 
 export function ForecastPage() {
   const [horizon, setHorizon] = useState<3 | 6 | 12>(12);
@@ -112,7 +115,7 @@ export function ForecastPage() {
         <div className="stat-label mb-4">Cash flow projeté</div>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 5, right: 5, bottom: 5, left: 0 }} stackOffset="sign">
+            <ComposedChart accessibilityLayer={false} data={chartData} margin={{ top: 5, right: 5, bottom: 5, left: 0 }} stackOffset="sign">
               <XAxis dataKey="label" tick={chartTick} axisLine={false} tickLine={false} />
               <YAxis
                 tick={chartTick}
@@ -124,9 +127,9 @@ export function ForecastPage() {
               />
               <Tooltip
                 {...chartTooltipProps}
-                formatter={forecastTooltipFormatter}
+                formatter={(v, name) => forecastTooltipFormatter(Number(v), String(name))}
               />
-              <ReferenceLine y={0} stroke="hsl(var(--border-strong))" />
+              <ReferenceLine y={0} stroke="hsl(var(--border-strong))" zIndex={ZERO_LINE_Z_INDEX} />
               <Bar dataKey="income" name="Revenus" stackId="cf" fill="hsl(160 84% 50%)" radius={[2, 2, 0, 0]} />
               <Bar dataKey="expense" name="Dépenses" stackId="cf" fill="hsl(0 84% 60%)" radius={[2, 2, 0, 0]} />
               {/* Halo sombre sous la courbe : le blanc seul tombe à ≈ 1,6:1 sur la barre verte (WCAG 1.4.11). */}

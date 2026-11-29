@@ -174,7 +174,7 @@ function SavingsCard({ account, onEdit, onDelete }: { account: SavingsAccount; o
             className="h-12 -mx-2"
           >
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={curve.points}>
+              <AreaChart accessibilityLayer={false} data={curve.points}>
                 <defs>
                   <linearGradient id={`grad-${account.id}`} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="hsl(160 84% 50%)" stopOpacity={0.3} />
