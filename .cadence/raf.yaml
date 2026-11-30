@@ -2239,10 +2239,12 @@ lots:
     finished: 2026-11-29
   - id: L197
     title: "test:e2e rouge : app.e2e-spec.ts attend GET / → « Hello World! » (test du gabarit Nest), route absente (404) ; défaut antérieur à L190 (vu sur 2ef55aa), relevé par la revue de L190"
-    status: doing
+    status: done
     estimate: 0.25
     created: 2026-11-29
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: "conforme : test e2e réel (santé 200, garde PIN 401/200, 404), environnement restauré, revu par le lead", commit: f8b8688e242f80dcc03539cea204d8af6e46854f }
+    finished: 2026-11-30
   - id: L198
     title: "Titulaire du relevé : sous l'API Anthropic 2026-10-21 (SDK 1.14, L191), l'analyse a lu le premier nom de la page 1 (adresse d'un tiers) au lieu du titulaire du compte ; préciser la consigne du titulaire dans l'outil d'extraction, ou valider le nom lu"
     status: todo
