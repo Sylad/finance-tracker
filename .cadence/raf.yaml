@@ -2220,6 +2220,7 @@ lots:
     title: "Vite 6 → 8 (frontend, outil de build) — proposé par L168 (docs/securite/2026-11-29-technos-novembre-L168.md) : manifeste (build.manifest) et test-nginx-cache.sh à garder verts. Mesure : build, Vitest, plan-data --leaks et scripts/test-nginx-cache.sh verts ; note de montée de version"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-30, sha: b911ac9acc2f312df6869c1f739e0d1dbd4824cd }
     created: 2026-11-29
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "conforme Revue 30-11 (bilans/2026-11-30/finance-L195-code.md) : 0 bloquant, 0 majeur ; build, tsc, Vitest 1012, plan-data --leaks (force gardée, contrôles négatifs), nginx cache verts ; recharts jamais préchargé. Notes : découpe/préchargement sans test (L200), gzip recharts 136,4 kB et non 135.", commit: 4829ec0e2f71f5e330870557eb95b2ff9c575b99 }
