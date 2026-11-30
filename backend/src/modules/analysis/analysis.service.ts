@@ -11,7 +11,7 @@ import { Transaction, TransactionCategory } from '../../models/transaction.model
 import { RecurringCredit } from '../../models/recurring-credit.model';
 import { applyMerchantDictionary, MERCHANT_DICTIONARY_VERSION } from '../category-rules/merchant-dictionary';
 import { applyExceptionalIncomeRule, ExceptionalIncomeFlag } from './exceptional-income.helper';
-import { resolveAccountHolder, UNKNOWN_HOLDER } from './account-holder.helper';
+import { checkStatementHolder, UNKNOWN_HOLDER } from './account-holder.helper';
 
 @Injectable()
 export class AnalysisService {
@@ -92,18 +92,18 @@ export class AnalysisService {
   /**
    * Titulaire lu par Claude contrôlé contre l'historique stocké (L198) : un nom
    * vide, une adresse, un organisme ou un nom étranger au titulaire établi par
-   * les relevés précédents est remplacé. Mute `statement` en place ; ne persiste pas.
+   * les relevés précédents est remplacé ; le nom écarté reste sur le relevé
+   * (`accountHolderReview`, L202) pour que l'utilisateur le voie et le valide.
+   * Mute `statement` en place ; ne persiste pas.
    */
   async applyAccountHolder(statement: MonthlyStatement): Promise<void> {
-    const previous = (await this.storage.getAllStatements()).filter((s) => s.id !== statement.id);
-    const { holder, rejected } = resolveAccountHolder(statement.accountHolder, previous);
+    const { holder, rejected } = checkStatementHolder(statement, await this.storage.getAllStatements());
     if (rejected) {
       // Aucun nom dans le journal : ce sont des données personnelles.
       const why = rejected === 'implausible' ? 'vide, adresse ou organisme' : 'différent du titulaire des relevés précédents';
       const kept = holder === UNKNOWN_HOLDER ? 'titulaire inconnu' : 'titulaire des relevés précédents retenu';
       this.logger.warn(`Titulaire lu sur ${statement.id} refusé (${why}) : ${kept}`);
     }
-    statement.accountHolder = holder;
   }
 
   async analyzeAndPersist(pdfBuffer: Buffer): Promise<AnalysisResponse> {

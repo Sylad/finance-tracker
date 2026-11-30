@@ -35,3 +35,9 @@
 ## Décisions (L196 — montée des paquets TypeScript 6 et CLI Nest 12, backend)
 - `backend/package.json` : `typescript ^6.0.3`, `@nestjs/cli ^12.0.15`, `@nestjs/schematics ^12.0.17`, `overrides` `glob ^14.0.6` et `test-exclude > minimatch ^11.0.9` → `npm audit` complet à 0. Garde : cas « dépend de TypeScript 6 et de la CLI Nest 12 » de `src/build-config.spec.ts`.
 - Test L49 : `--config` vers une copie de `nest-cli.json` avec `allowOutsidePaths: true` (les `typeRoots` venaient de L188). README et À propos : « NestJS 11 + TypeScript 6 ».
+
+## Décisions (L202 — titulaire écarté signalé et validable)
+- Écran : page du relevé (`/history/<id>`), encadré « Titulaire à vérifier » sous l'en-tête (`components/account-holder-notice.tsx`), deux choix ; message vert « … est enregistré comme titulaire (n relevés) » après validation. Historique : mention « titulaire à vérifier » sous la banque. Sous-titre : « Titulaire inconnu » au lieu de « Unknown » (`holderLabel`).
+- Workflow : import / ré-analyse → `checkStatementHolder` (helper) pose `accountHolderReview` si un nom lu est écarté → l'utilisateur tranche par `POST /api/statements/:id/account-holder` (`use-read` / `keep`) → `decideAccountHolder` ; `use-read` valide aussi les autres relevés en attente au même nom.
+- Décisions : le titulaire validé (`accountHolderConfirmedAt`) prime sur la fréquence et sur la ré-analyse du même relevé ; « même titulaire » = inclusion de tous les mots d'une personne (plus un seul mot commun) ; mots d'adresse ambigus refusés seulement en contexte d'adresse. Le nom lu est toujours gardé : la règle se change sans perte, l'utilisateur corrige d'un clic.
+- `StatementNotFound` sorti de `statement.$id.tsx` (la fonction de page est au-delà du seuil figé : on n'y ajoute pas de lignes).

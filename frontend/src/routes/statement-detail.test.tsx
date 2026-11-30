@@ -34,6 +34,9 @@ vi.mock('@/lib/queries', () => ({
   useDeleteStatement: () => ({ mutateAsync: async () => {}, isPending: false }),
   useReanalyzeStatement: () => ({ mutateAsync: async () => {}, isPending: false, isError: false }),
 }));
+vi.mock('@/lib/account-holder-queries', () => ({
+  useDecideAccountHolder: () => ({ mutate: () => {}, isPending: false, isError: false }),
+}));
 vi.mock('@/lib/api', () => ({ api: { get: async () => ({ anomalies: [{ type: 'duplicate', severity: 'info', title: 'Doublon', detail: 'x', transactionIds: [] }] }) } }));
 vi.mock('recharts', () => ({
   PieChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

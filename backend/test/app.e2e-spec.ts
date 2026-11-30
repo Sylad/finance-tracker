@@ -111,3 +111,20 @@ describe('route inconnue sous /api', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('POST /api/statements/:id/account-holder (L202)', () => {
+  it('sans jeton → 401', async () => {
+    const res = await request(server)
+      .post('/api/statements/2026-03/account-holder')
+      .send({ decision: 'keep' });
+    expect(res.status).toBe(401);
+  });
+
+  it('avec le PIN, relevé absent → 404', async () => {
+    const res = await request(server)
+      .post('/api/statements/2026-03/account-holder')
+      .set('Authorization', `Bearer ${PIN}`)
+      .send({ decision: 'keep' });
+    expect(res.status).toBe(404);
+  });
+});

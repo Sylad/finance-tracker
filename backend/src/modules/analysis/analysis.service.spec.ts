@@ -236,6 +236,13 @@ describe('AnalysisService — titulaire du relevé (L198)', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/refusé \(différent du titulaire/));
   });
 
+  it('L202 cas 1 : le nom écarté est sauvegardé avec le relevé, pour l’écran', async () => {
+    await build('MME CLAIRE MARTIN', history);
+    await svc.analyzeAndPersist(Buffer.from(''));
+    const saved = storage.saveStatement.mock.calls[0][0];
+    expect(saved.accountHolderReview).toEqual({ read: 'MME CLAIRE MARTIN', reason: 'differs_from_history' });
+  });
+
   it('le journal ne contient aucun nom (données personnelles)', async () => {
     await build('MME CLAIRE MARTIN', history);
     await svc.analyzeAndPersist(Buffer.from(''));

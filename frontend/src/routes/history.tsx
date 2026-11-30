@@ -10,6 +10,7 @@ import { formatEUR, formatMonth } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { authStore } from '@/lib/auth';
 import { demoStore } from '@/lib/demo';
+import { HolderToReviewMark } from '@/components/account-holder-notice';
 
 export function HistoryPage() {
   const { data, isLoading } = useStatements();
@@ -135,7 +136,7 @@ export function HistoryPage() {
                         <div className="text-sm font-medium text-fg-bright">
                           {formatMonth(s.month, s.year).split(' ')[0]}
                         </div>
-                        <div className="text-xs text-fg-dim">{s.bankName}</div>
+                        <div className="text-xs text-fg-dim">{s.bankName}<HolderToReviewMark summary={s} /></div>
                       </div>
                       <div className="col-span-3 sm:col-span-2 text-sm tabular">
                         <div className="text-positive flex items-center gap-1">

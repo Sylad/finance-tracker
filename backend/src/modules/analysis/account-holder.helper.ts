@@ -8,9 +8,11 @@ import type { MonthlyStatement } from '../../models/monthly-statement.model';
  * de l'outil d'extraction est précisée, et le nom lu est contrôlé ici, sans
  * appel au modèle :
  *  1. un nom vide, une adresse ou un organisme (banque, centre financier) est refusé ;
- *  2. un nom qui ne partage aucun mot avec le titulaire établi par les relevés
- *     précédents est refusé (application mono-titulaire).
- * Refusé → titulaire établi, sinon UNKNOWN_HOLDER.
+ *  2. un nom qui n'est pas le titulaire établi par les relevés précédents est
+ *     refusé (application mono-titulaire ; « même titulaire » : `sameHolder`).
+ * Refusé → titulaire établi, sinon UNKNOWN_HOLDER. Depuis L202, le nom écarté
+ * est gardé sur le relevé (`accountHolderReview`) et montré à l'utilisateur,
+ * qui peut le valider : le titulaire validé devient le titulaire établi.
  */
 
 export const UNKNOWN_HOLDER = 'Unknown';
@@ -39,7 +41,8 @@ const CIVILITIES = new Set([
   'DES',
 ]);
 
-// Mots d'adresse ou d'organisme : jamais dans le nom d'un titulaire.
+// Mots d'adresse ou d'organisme qui ne sont jamais un nom de personne : refusés
+// partout dans le nom lu.
 const NOT_A_PERSON = new RegExp(
   '\\b(' +
     [
@@ -48,13 +51,8 @@ const NOT_A_PERSON = new RegExp(
       'AV',
       'BOULEVARD',
       'BD',
-      'CHEMIN',
       'ALLEE',
       'IMPASSE',
-      'PLACE',
-      'ROUTE',
-      'QUAI',
-      'COURS',
       'RESIDENCE',
       'LIEU-DIT',
       'LIEUDIT',
@@ -64,7 +62,6 @@ const NOT_A_PERSON = new RegExp(
       'APPARTEMENT',
       'APPT',
       'BATIMENT',
-      'BAT',
       'BANQUE',
       'BANK',
       'POSTALE',
@@ -77,7 +74,6 @@ const NOT_A_PERSON = new RegExp(
       'CREDIT',
       'CAISSE',
       'SOCIETE',
-      'SA',
       'SAS',
       'SARL',
       'EURL',
@@ -86,6 +82,15 @@ const NOT_A_PERSON = new RegExp(
     ].join('|') +
     ')\\b',
 );
+
+// Mots d'adresse qui sont aussi des noms de famille (L202 : « Pierre de la
+// Place », « Jean Quai », « Anne Bat ») : une adresse seulement quand un
+// article, « SAINT » ou une lettre seule les suit (« PLACE DE LA MAIRIE »,
+// « QUAI DU PORT », « BAT B »). Une adresse numérotée est déjà refusée par ses
+// chiffres. « SA » (forme de société) n'est plus un refus : « José Sá » ; une
+// société s'annonce presque toujours par un autre mot de la liste ci-dessus.
+const ADDRESS_IN_CONTEXT =
+  /\b(PLACE|CHEMIN|COURS|QUAI|ROUTE|BAT)\s+(DE|DU|DES|LA|LE|L|D|AU|AUX|SAINT|ST|STE|SAINTE|[A-Z])\b/;
 
 function normalize(name: string): string {
   return name
@@ -111,13 +116,37 @@ export function isPlausibleHolderName(
   const n = normalize(name);
   if (n === '' || n === normalize(UNKNOWN_HOLDER)) return false;
   if (/\d/.test(n)) return false; // numéro de rue, code postal, n° de compte
-  if (NOT_A_PERSON.test(n)) return false;
+  if (NOT_A_PERSON.test(n) || ADDRESS_IN_CONTEXT.test(n)) return false;
   return holderTokens(name).length > 0;
 }
 
-function sameHolder(a: string, b: string): boolean {
-  const tb = new Set(holderTokens(b));
-  return holderTokens(a).some((t) => tb.has(t));
+/**
+ * Personnes d'un nom lu : « M JEAN DUPONT ET MME MARIE MARTIN » en donne deux.
+ * Chaque personne est l'ensemble de ses mots significatifs.
+ */
+function holderPersons(name: string): Set<string>[] {
+  return normalize(name)
+    .split(/\b(?:ET|OU)\b/)
+    .map((part) => new Set(holderTokens(part)))
+    .filter((p) => p.size > 0);
+}
+
+function isSubset(a: Set<string>, b: Set<string>): boolean {
+  for (const t of a) if (!b.has(t)) return false;
+  return true;
+}
+
+/**
+ * Même titulaire (L202) : une personne de l'un a TOUS ses mots dans une
+ * personne de l'autre (« DUPONT » ⊂ « JEAN DUPONT », « DUPONT JEAN » =
+ * « M. JEAN DUPONT », co-titulaire « MARIE MARTIN » d'un compte joint). Un seul
+ * mot commun ne suffit plus : « JEAN MARTIN » n'est pas « JEAN DUPONT ».
+ */
+export function sameHolder(a: string, b: string): boolean {
+  const pb = holderPersons(b);
+  return holderPersons(a).some((x) =>
+    pb.some((y) => isSubset(x, y) || isSubset(y, x)),
+  );
 }
 
 /**
@@ -126,6 +155,13 @@ function sameHolder(a: string, b: string): boolean {
  * Les variantes d'un même nom (« M. JEAN DUPONT », « DUPONT JEAN ») comptent ensemble.
  */
 export function establishedHolder(previous: MonthlyStatement[]): string | null {
+  // L202 : un titulaire validé par l'utilisateur prime sur la fréquence (sinon
+  // un vrai changement de titulaire ne s'établit jamais) ; la validation la
+  // plus récente l'emporte.
+  const confirmed = previous
+    .filter((s) => s.accountHolderConfirmedAt && isPlausibleHolderName(s.accountHolder))
+    .sort((a, b) => (b.accountHolderConfirmedAt as string).localeCompare(a.accountHolderConfirmedAt as string));
+  if (confirmed.length > 0) return confirmed[0].accountHolder;
   const groups: { name: string; count: number }[] = [];
   for (const st of previous) {
     if (!isPlausibleHolderName(st.accountHolder)) continue;
@@ -158,4 +194,77 @@ export function resolveAccountHolder(
     return { holder: established, rejected: 'differs_from_history' };
   }
   return { holder: (read as string).trim(), rejected: null };
+}
+
+function readSomething(read: string): boolean {
+  const n = normalize(read);
+  return n !== '' && n !== normalize(UNKNOWN_HOLDER);
+}
+
+/**
+ * Contrôle le titulaire lu de `statement` contre les autres relevés stockés
+ * (`all` peut contenir la version stockée du même relevé : elle n'est pas de
+ * l'historique). Mute `statement` : titulaire retenu, et revue (L202) quand un
+ * nom lu a été écarté. Un titulaire validé par l'utilisateur sur ce relevé
+ * survit à la ré-analyse et au ré-import (le choix de l'utilisateur prime).
+ */
+export function checkStatementHolder(
+  statement: MonthlyStatement,
+  all: MonthlyStatement[],
+): HolderResolution {
+  const stored = all.find((s) => s.id === statement.id);
+  delete statement.accountHolderReview;
+  delete statement.accountHolderConfirmedAt;
+  if (stored?.accountHolderConfirmedAt) {
+    statement.accountHolder = stored.accountHolder;
+    statement.accountHolderConfirmedAt = stored.accountHolderConfirmedAt;
+    return { holder: stored.accountHolder, rejected: null };
+  }
+  const read = (statement.accountHolder ?? '').trim();
+  const res = resolveAccountHolder(
+    read,
+    all.filter((s) => s.id !== statement.id),
+  );
+  statement.accountHolder = res.holder;
+  if (res.rejected && readSomething(read)) {
+    statement.accountHolderReview = { read, reason: res.rejected };
+  }
+  return res;
+}
+
+export type HolderDecision = 'use-read' | 'keep';
+
+/**
+ * Décision de l'utilisateur sur le nom lu écarté du relevé `id` (L202) :
+ *  - `use-read` : le nom lu devient le titulaire VALIDÉ (il prime ensuite sur
+ *    l'historique, cf. establishedHolder) ; les autres relevés en attente qui
+ *    portent le même nom (sameHolder) sont validés avec lui ;
+ *  - `keep` : le titulaire affiché reste, le signal disparaît.
+ * Mute les relevés de `all` et renvoie ceux qui ont changé (vide si le relevé
+ * n'a pas de revue en attente).
+ */
+export function decideAccountHolder(
+  id: string,
+  decision: HolderDecision,
+  all: MonthlyStatement[],
+  now: string,
+): MonthlyStatement[] {
+  const target = all.find((s) => s.id === id);
+  const review = target?.accountHolderReview;
+  if (!target || !review) return [];
+  if (decision === 'keep') {
+    delete target.accountHolderReview;
+    return [target];
+  }
+  const changed = all.filter(
+    (s) =>
+      s === target ||
+      (s.accountHolderReview != null && sameHolder(s.accountHolderReview.read, review.read)),
+  );
+  for (const s of changed) {
+    s.accountHolder = (s.accountHolderReview as { read: string }).read;
+    s.accountHolderConfirmedAt = now;
+    delete s.accountHolderReview;
+  }
+  return changed;
 }

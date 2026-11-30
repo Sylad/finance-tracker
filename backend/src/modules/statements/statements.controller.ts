@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -29,6 +30,7 @@ import { ScoreCalculatorService } from '../score/score-calculator.service';
 import { CreditDetectionService } from '../credit-detection/credit-detection.service';
 import { TransactionCategory } from '../../models/transaction.model';
 import { pdfFileFilter } from '../../common/pdf-upload-filter';
+import { decideAccountHolder, type HolderDecision } from '../analysis/account-holder.helper';
 
 @Controller('statements')
 export class StatementsController {
@@ -56,6 +58,25 @@ export class StatementsController {
     const flags = await this.analysis.applyExceptionalIncome(stmt);
     if (flags.length > 0) await this.storage.saveStatement(stmt);
     return { statementId: id, flags };
+  }
+
+  /**
+   * L202 — l'utilisateur tranche sur le nom lu écarté d'un relevé :
+   * `use-read` le valide comme titulaire (et les autres relevés en attente au
+   * même nom), `keep` garde le titulaire affiché et retire le signal.
+   */
+  @Post(':id/account-holder')
+  async decideAccountHolder(@Param('id') id: string, @Body() body: { decision: HolderDecision }) {
+    if (body?.decision !== 'use-read' && body?.decision !== 'keep') {
+      throw new BadRequestException('decision attendue : use-read ou keep');
+    }
+    if (!(await this.storage.getStatement(id))) throw new NotFoundException(`Relevé ${id} introuvable`);
+    const all = await this.storage.getAllStatements();
+    const changed = decideAccountHolder(id, body.decision, all, new Date().toISOString());
+    if (changed.length === 0) throw new ConflictException(`Aucun titulaire à vérifier sur le relevé ${id}`);
+    for (const s of changed) await this.storage.saveStatement(s);
+    const statement = changed.find((s) => s.id === id) as (typeof changed)[number];
+    return { statement, updated: changed.length };
   }
 
   @Post('rescore-all')

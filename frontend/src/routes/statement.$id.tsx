@@ -26,6 +26,8 @@ import { TxRow, CATEGORY_COLOR } from '@/components/tx-row';
 import { useMediaQuery, LG_QUERY } from '@/hooks/use-media-query';
 import { AutoCategorizeModal } from '@/components/auto-categorize-modal';
 import { CategorizationQualityCard } from '@/components/categorization-quality-card';
+import { AccountHolderNotice, holderLabel } from '@/components/account-holder-notice';
+import { StatementNotFound } from '@/components/statement-not-found';
 import {
   CATEGORY_LABELS,
   type Transaction,
@@ -128,12 +130,7 @@ export function StatementDetailPage() {
   const anomalies = anomaliesData?.anomalies ?? [];
 
   if (isLoading) return <LoadingState label="Récupération du relevé…" />;
-  if (!data) return (
-    <div className="card p-8 text-center">
-      <div className="text-negative font-medium">Relevé introuvable</div>
-      <div className="text-xs text-fg-muted mt-1.5">L'identifiant {id} n'existe pas (ou plus) en base.</div>
-    </div>
-  );
+  if (!data) return <StatementNotFound id={id} />;
 
   const handleDelete = async () => {
     if (!confirm('Supprimer définitivement ce relevé ?')) return;
@@ -165,7 +162,7 @@ export function StatementDetailPage() {
       <PageHeader
         eyebrow={data.bankName}
         title={formatMonth(data.month, data.year)}
-        subtitle={`${data.transactions.length} transactions · ${data.accountHolder}`}
+        subtitle={`${data.transactions.length} transactions · ${holderLabel(data.accountHolder)}`}
         actions={
           <div className="flex items-center gap-2">
             {otherCount > 0 && (
@@ -184,6 +181,7 @@ export function StatementDetailPage() {
         }
       />
 
+      <AccountHolderNotice statement={data} />
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-start gap-4 mb-6">
         <h2 className="sr-only">Chiffres du mois</h2>
         <div className="card p-5">

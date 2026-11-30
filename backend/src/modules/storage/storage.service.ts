@@ -138,6 +138,7 @@ export class StorageService implements OnModuleInit {
       uploadedAt: s.uploadedAt,
       bankName: s.bankName,
       accountHolder: s.accountHolder,
+      accountHolderToReview: s.accountHolderReview != null,
       currency: s.currency,
       openingBalance: s.openingBalance,
       closingBalance: s.closingBalance,

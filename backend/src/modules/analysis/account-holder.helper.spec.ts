@@ -4,6 +4,7 @@ import {
   holderTokens,
   isPlausibleHolderName,
   resolveAccountHolder,
+  sameHolder,
   UNKNOWN_HOLDER,
 } from './account-holder.helper';
 
@@ -118,5 +119,96 @@ describe('account-holder.helper (L198) — resolveAccountHolder', () => {
       holder: UNKNOWN_HOLDER,
       rejected: 'implausible',
     });
+  });
+});
+
+describe('account-holder.helper (L202) — cas 2 : noms qui portent un mot d’adresse', () => {
+  it.each([
+    'José Sá',
+    'Pierre de la Place',
+    'Marie Chemin',
+    'Paul Cours',
+    'Jean Quai',
+    'Anne Bat',
+    'Luc Route',
+    'PLACE JEAN',
+  ])('accepte le vrai nom « %s »', (n) => {
+    expect(isPlausibleHolderName(n)).toBe(true);
+  });
+  it.each([
+    'PLACE DE LA MAIRIE',
+    'CHEMIN DES VIGNES',
+    'QUAI DU PORT',
+    'ROUTE DE PARIS',
+    'COURS SAINT LOUIS',
+    'BAT B',
+    'AVENUE FOCH',
+    'IMPASSE DES LILAS',
+  ])('refuse toujours l’adresse « %s »', (n) => {
+    expect(isPlausibleHolderName(n)).toBe(false);
+  });
+  it('« José Sá » lu face à son historique est gardé', () => {
+    const h = [st('a', 'JOSE SA'), st('b', 'José Sá')];
+    expect(resolveAccountHolder('M. José Sá', h)).toEqual({
+      holder: 'M. José Sá',
+      rejected: null,
+    });
+  });
+});
+
+describe('account-holder.helper (L202) — cas 3 : même titulaire', () => {
+  it.each([
+    ['JEAN MARTIN', 'JEAN DUPONT'],
+    ['MARIE DUPONT', 'JEAN DUPONT'],
+    ['JEAN MARTIN', 'M JEAN DUPONT ET MME MARIE MARTIN'],
+  ])('« %s » n’est pas le titulaire « %s »', (a, b) => {
+    expect(sameHolder(a, b)).toBe(false);
+    expect(sameHolder(b, a)).toBe(false);
+  });
+  it.each([
+    ['M. JEAN DUPONT', 'DUPONT JEAN'],
+    ['DUPONT', 'JEAN DUPONT'],
+    ['JEAN-PIERRE DUPONT', 'JEAN DUPONT'],
+    ['MARIE MARTIN', 'M JEAN DUPONT ET MME MARIE MARTIN'],
+    ['M. OU MME JEAN DUPONT', 'JEAN DUPONT'],
+  ])('« %s » et « %s » sont le même titulaire', (a, b) => {
+    expect(sameHolder(a, b)).toBe(true);
+    expect(sameHolder(b, a)).toBe(true);
+  });
+  it('un tiers qui partage le prénom du titulaire établi est écarté', () => {
+    const h = [st('a', 'JEAN DUPONT'), st('b', 'JEAN DUPONT')];
+    expect(resolveAccountHolder('JEAN MARTIN', h)).toEqual({
+      holder: 'JEAN DUPONT',
+      rejected: 'differs_from_history',
+    });
+  });
+});
+
+describe('account-holder.helper (L202) — cas 4 : changement de titulaire validé', () => {
+  const confirmed = (id: string, accountHolder: string, at: string) =>
+    ({ id, accountHolder, accountHolderConfirmedAt: at }) as MonthlyStatement;
+  it('le titulaire validé par l’utilisateur devient le titulaire établi, même minoritaire', () => {
+    const h = [
+      st('2026-01', 'JEAN DUPONT'),
+      st('2026-02', 'JEAN DUPONT'),
+      st('2026-03', 'JEAN DUPONT'),
+      confirmed('2026-04', 'CLAIRE MARTIN', '2026-11-30T10:00:00.000Z'),
+    ];
+    expect(establishedHolder(h)).toBe('CLAIRE MARTIN');
+    expect(resolveAccountHolder('MME CLAIRE MARTIN', h)).toEqual({
+      holder: 'MME CLAIRE MARTIN',
+      rejected: null,
+    });
+    expect(resolveAccountHolder('JEAN DUPONT', h)).toEqual({
+      holder: 'CLAIRE MARTIN',
+      rejected: 'differs_from_history',
+    });
+  });
+  it('la validation la plus récente l’emporte', () => {
+    const h = [
+      confirmed('2026-05', 'JEAN DUPONT', '2026-11-01T10:00:00.000Z'),
+      confirmed('2026-04', 'CLAIRE MARTIN', '2026-11-30T10:00:00.000Z'),
+    ];
+    expect(establishedHolder(h)).toBe('CLAIRE MARTIN');
   });
 });
