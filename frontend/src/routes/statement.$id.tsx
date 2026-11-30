@@ -28,13 +28,15 @@ import { AutoCategorizeModal } from '@/components/auto-categorize-modal';
 import { CategorizationQualityCard } from '@/components/categorization-quality-card';
 import { AccountHolderNotice, holderLabel } from '@/components/account-holder-notice';
 import { StatementNotFound } from '@/components/statement-not-found';
+import { DebitsComparison } from '@/components/previous-comparison';
+import { usePreviousStatement } from '@/lib/previous-statement';
 import {
   CATEGORY_LABELS,
   type Transaction,
   type TransactionCategory,
 } from '@/types/api';
 import { usePageTitleDetail } from '@/components/layout/page-title';
-import { formatEUR, formatMonth, cn, chartTooltipProps, prevMonthId } from '@/lib/utils';
+import { formatEUR, formatMonth, cn, chartTooltipProps } from '@/lib/utils';
 import { pieEntry } from '@/lib/pie-sector';
 import { transactionMatchesSearch } from '@/lib/category-label';
 
@@ -66,10 +68,9 @@ export function StatementDetailPage() {
   // Le cadre défilant de la liste (lg:overflow-auto) n'existe qu'à partir de lg : c'est là seulement
   // qu'il est un arrêt de tabulation utile (WCAG 2.1.1) ; en dessous, la liste ne défile pas.
   const framed = useMediaQuery(LG_QUERY);
-  const prevId = prevMonthId(id);
-  // Best-effort fetch of the previous statement for delta comparisons.
-  // It's OK if it doesn't exist (first month, missing import) — we just hide the deltas.
-  const { data: prev } = useStatement(prevId ?? undefined);
+  // Mois précédent pour les écarts (L203) : demandé seulement s'il existe, sinon l'écran le dit.
+  const previous = usePreviousStatement(id);
+  const prev = previous.status === 'ready' ? previous.statement : undefined;
   const del = useDeleteStatement();
   const reanalyze = useReanalyzeStatement();
   const navigate = useNavigate();
@@ -116,9 +117,6 @@ export function StatementDetailPage() {
       .sort((a, b) => b.value - a.value);
   }, [transactions, prevTotals]);
 
-  // Header-level deltas (computed against the previous statement when available)
-  const debitsDelta = prev ? data ? data.totalDebits - prev.totalDebits : null : null;
-  const debitsDeltaPct = prev && prev.totalDebits > 0 && data ? ((data.totalDebits - prev.totalDebits) / prev.totalDebits) * 100 : null;
   const scoreDelta = prev && data ? data.healthScore.total - prev.healthScore.total : null;
 
   // Anomaly detection (server-side, deterministic)
@@ -195,9 +193,7 @@ export function StatementDetailPage() {
           <div className="font-display text-xl font-semibold tabular text-negative mt-2 flex items-center gap-1.5">
             <ArrowDownRight className="h-4 w-4" /> {formatEUR(data.totalDebits)}
           </div>
-          {prev && debitsDelta != null && (
-            <DeltaBadge delta={debitsDelta} pct={debitsDeltaPct} prevMonth={formatMonth(prev.month, prev.year)} invertColors />
-          )}
+          <DebitsComparison debits={data.totalDebits} previous={previous} />
         </div>
         <div className="card p-5">
           <div className="stat-label">Solde de clôture</div>
@@ -318,7 +314,7 @@ export function StatementDetailPage() {
                       <span className="text-fg truncate">{b.label}</span>
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
-                      <CategoryDelta prevValue={b.prevValue} delta={b.delta} deltaPct={b.deltaPct} />
+                      {prevTotals && <CategoryDelta prevValue={b.prevValue} delta={b.delta} deltaPct={b.deltaPct} />}
                       <span className="text-fg-muted tabular">{formatEUR(b.value)}</span>
                     </span>
                   </button>
@@ -488,18 +484,3 @@ function CategoryDelta({ prevValue, delta, deltaPct }: { prevValue: number | nul
     </span>
   );
 }
-
-function DeltaBadge({ delta, pct, prevMonth, invertColors }: { delta: number; pct: number | null; prevMonth: string; invertColors?: boolean }) {
-  if (Math.abs(delta) < 0.01) {
-    return <div className="text-xs text-fg-dim mt-1">= vs {prevMonth}</div>;
-  }
-  const up = delta > 0;
-  // For debits we invert: more debits = bad (red), less = good (green).
-  const isBad = invertColors ? up : !up;
-  return (
-    <div className={cn('text-xs tabular font-semibold mt-1', isBad ? 'text-negative' : 'text-positive')}>
-      {up ? '↑+' : '↓'}{pct != null ? `${Math.abs(Math.round(pct))}%` : ''} {formatEUR(Math.abs(delta))} vs {prevMonth}
-    </div>
-  );
-}
-

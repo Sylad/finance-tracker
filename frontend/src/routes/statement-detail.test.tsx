@@ -23,6 +23,13 @@ const statement = {
 };
 
 let current: typeof statement = statement;
+// L203 : le mois précédent (2025-08) n'existe que s'il figure dans la liste des relevés.
+const previous = {
+  ...statement, id: '2025-08', month: 8, year: 2025, totalDebits: 1000,
+  transactions: [tx('4', -1000, 'housing', 'LOYER')],
+};
+let listed: string[] = ['2025-09'];
+const statementCalls: string[] = [];
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ id: '2025-09' }),
@@ -30,7 +37,12 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, className }: { children: React.ReactNode; className?: string }) => <a href="#" className={className}>{children}</a>,
 }));
 vi.mock('@/lib/queries', () => ({
-  useStatement: (id?: string) => ({ isLoading: false, data: id === '2025-09' ? current : undefined }),
+  useStatement: (id?: string) => {
+    if (id) statementCalls.push(id);
+    const data = id === '2025-09' ? current : id === '2025-08' && listed.includes(id) ? previous : undefined;
+    return { isLoading: false, isError: false, data };
+  },
+  useStatements: () => ({ isError: false, data: listed.map((id) => ({ id })) }),
   useDeleteStatement: () => ({ mutateAsync: async () => {}, isPending: false }),
   useReanalyzeStatement: () => ({ mutateAsync: async () => {}, isPending: false, isError: false }),
 }));
@@ -186,5 +198,27 @@ describe('StatementDetailPage — titre d’onglet (L173, WCAG 2.4.2)', () => {
     const view = await renderPage();
     view.unmount();
     expect(pageTitleDetailStore.get()).toBeNull();
+  });
+});
+
+describe('StatementDetailPage — mois précédent (L203)', () => {
+  afterEach(() => { listed = ['2025-09']; statementCalls.length = 0; });
+
+  it('sans relevé le mois précédent : pas de requête vers lui, et l’écran dit qu’il n’y a pas de comparaison', async () => {
+    await renderPage();
+    expect(statementCalls).not.toContain('2025-08');
+    expect(screen.getByText('Pas de relevé en Août 2025 : pas de comparaison possible.')).toBeTruthy();
+    // Aucune catégorie ne se dit « nouveau » faute de point de comparaison.
+    expect(screen.queryByText('nouveau')).toBeNull();
+    expect(screen.queryByText(/vs Août 2025/)).toBeNull();
+  });
+
+  it('avec le relevé du mois précédent : écart des débits et des catégories, sans la phrase', async () => {
+    listed = ['2025-08', '2025-09'];
+    await renderPage();
+    expect(statementCalls).toContain('2025-08');
+    expect(screen.getByText(/↑\+60% .*vs Août 2025/)).toBeTruthy();
+    expect(screen.getByText('nouveau')).toBeTruthy();
+    expect(screen.queryByText(/pas de comparaison possible/)).toBeNull();
   });
 });

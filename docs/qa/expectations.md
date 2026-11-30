@@ -51,6 +51,13 @@ shows: à 390 px, chaque ligne de transaction tient dans la largeur (aucun défi
 api: /api/statements/<mois>, /api/statements/<mois>/anomalies
 may be empty when aucune anomalie (`/anomalies`)
 
+## /history/<mois du plus ancien relevé>
+
+Ouvrir le relevé le plus ancien de `/history` (son mois précédent n'a pas de relevé), pas une URL en dur.
+shows: sous DÉBITS, « Pas de relevé en <mois précédent> : pas de comparaison possible. » ; aucune ligne de RÉPARTITION DES DÉPENSES marquée « nouveau » (L203)
+never: requête vers `/api/statements/<mois précédent>` ; erreur console « Failed to load resource » (L203)
+api: /api/statements, /api/statements/<mois>, /api/statements/<mois>/anomalies
+
 ## /category-rules
 
 shows: 11 catégories prédéfinies

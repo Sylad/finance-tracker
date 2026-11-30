@@ -47,3 +47,9 @@
 - « Même titulaire » : initiale = mot qui commence par elle ; prénom composé = un seul mot (« JEAN-PIERRE DUPONT » ≠ « JEAN DUPONT », aussi pour l'historique).
 - `keep` ne supprime plus le nom lu : `accountHolderReview.dismissedAt`, encadré neutre « Nom lu laissé de côté » + « Revenir sur ce choix » (`reopen`) ; survit à la ré-analyse si le même nom est relu.
 - Encadré : libellé « Laisser le titulaire inconnu » (plus « Ignorer »), phrase d'action avant le clic, guillemets à espaces insécables, focus sur la confirmation (`role=status`, tabIndex -1), erreurs en français (`decisionErrorText`), 409 → boutons désactivés + « Recharger le relevé », spinner `motion-safe:animate-spin` (ce spinner seulement).
+
+## Décisions (L203 — relevé sans mois précédent)
+- Page du relevé (`/history/<id>`) : le relevé du mois calendaire précédent n'est demandé (`GET /api/statements/<id>`) que s'il figure dans la liste `/api/statements` (`usePreviousStatement`, `lib/previous-statement.ts`) : plus de 404 ni d'erreur console sur le plus ancien relevé.
+- Sans ce relevé, la carte Débits dit « Pas de relevé en <Mois Année> : pas de comparaison possible. » (`DebitsComparison`, `components/previous-comparison.tsx`, qui porte aussi `DeltaBadge`) ; liste ou relevé illisible → « Relevé de <Mois Année> illisible : … ». Pendant le chargement : rien.
+- Sans mois précédent, aucune catégorie n'est marquée « nouveau » (le badge n'a de sens qu'avec un point de comparaison). « Mois précédent » reste le mois calendaire, pas le dernier relevé existant.
+- `docs/qa/expectations.md` : section « relevé le plus ancien » (phrase présente, aucune requête vers le mois précédent).
