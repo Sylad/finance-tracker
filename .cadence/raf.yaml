@@ -2300,7 +2300,7 @@ lots:
     visible: true
     created: 2026-11-30
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: "conforme après correction (tmp/lead/revue-L203.md, re-revue sur b33e132)", commit: b33e13272a75b6c36fb12ccddbf6cf8034ac9068 }
+    review: { date: 2026-11-30, verdict: "conforme après correction (tmp/lead/revue-L203.md, re-revue sur b33e132) ; f880ddb ne contient que les JSON générés du plan et des Nouveautés et leurs deux captures", commit: f880ddbe72fa0ad97595be6ed4205a162a602298 }
     ux: { date: 2026-11-30, verdict: "conforme après correction (tmp/lead/ux-L203.md, re-revue sur b33e132, captures re-*.png)" }
     finished: 2026-11-30
   - id: L204
