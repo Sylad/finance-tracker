@@ -2277,6 +2277,7 @@ lots:
     title: "Lancer npm run test:e2e du backend dans la CI (backend-checks.yml ne lance que npm test) : le test du gabarit Nest est resté rouge sans que la CI le voie (relevé par le run L197, 30-11). Mesure : un e2e cassé fait échouer la CI"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-30, sha: 8930ac16119365417171a6116a770537c9763461 }
     created: 2026-11-30
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "conforme (462ca5d) : e2e 6/6 en 3,7 s, e2e cassé = étape rouge, aucun test joué deux fois ; mineur : la garde Vitest ne voit ni continue-on-error ni working-directory propre à l'étape", commit: 462ca5d475651f9195816627dce4374e26328e2d }
