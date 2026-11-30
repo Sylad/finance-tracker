@@ -2297,6 +2297,7 @@ lots:
     title: "QA du 30-11 (tmp/lead/qa-finance-7b877c7.md) : /history/2026-05 appelle GET /api/statements/2026-04 → 404 et laisse 2 erreurs console, sans effet visible ; le mois précédent absent ne doit être ni une erreur ni un appel inutile. Mesure : 0 erreur console sur /history/<premier mois>"
     status: doing
     estimate: 1
+    visible: true
     created: 2026-11-30
     started: 2026-11-30
   - id: L204
