@@ -10,6 +10,6 @@ captures:
 ---
 Quand le nom du titulaire lu sur un relevé est écarté — parce qu'il ressemble à une adresse ou à un organisme, ou parce qu'il n'est pas le titulaire de tes relevés précédents — l'application le dit maintenant. La page du relevé affiche un encadré « Titulaire à vérifier » avec le nom lu et celui affiché à la place, et la ligne du mois porte la mention « titulaire à vérifier » dans l'Historique.
 
-Tu choisis : « Valider le nouveau titulaire » (ou « C'est bien le titulaire » pour un nom pris à tort pour une adresse) enregistre le nom lu ; les autres relevés en attente au même nom sont validés avec lui, et les relevés suivants sont comparés à ce nouveau titulaire. « Garder le titulaire affiché » (ou « Ignorer ») retire simplement l'encadré.
+Tu choisis : « Valider le nouveau titulaire » (ou « C'est bien le titulaire » pour un nom pris à tort pour une adresse) enregistre le nom lu ; les autres relevés en attente au même nom sont validés avec lui, et les relevés suivants sont comparés à ce nouveau titulaire. « Garder le titulaire affiché » (ou « Laisser le titulaire inconnu ») retire l'encadré, et tu peux revenir sur ce choix.
 
 Le contrôle se trompe aussi moins souvent : un vrai nom qui contient un mot d'adresse (« Pierre de la Place », « Jean Quai », « José Sá ») n'est plus écarté, et une autre personne qui partage seulement le prénom ou le nom du titulaire (« Jean Martin » face à « Jean Dupont ») n'est plus prise pour lui. Un titulaire inconnu s'affiche « Titulaire inconnu » au lieu de « Unknown ».

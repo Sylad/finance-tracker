@@ -161,6 +161,10 @@ describe('account-holder.helper (L202) — cas 3 : même titulaire', () => {
     ['JEAN MARTIN', 'JEAN DUPONT'],
     ['MARIE DUPONT', 'JEAN DUPONT'],
     ['JEAN MARTIN', 'M JEAN DUPONT ET MME MARIE MARTIN'],
+    // Revue de code L202 : une initiale ou un prénom composé ne suffit pas.
+    ['J. DUPONT', 'MARIE DUPONT'],
+    ['JEAN-PIERRE DUPONT', 'JEAN DUPONT'],
+    ['JEAN-PIERRE DUPONT', 'PIERRE DUPONT'],
   ])('« %s » n’est pas le titulaire « %s »', (a, b) => {
     expect(sameHolder(a, b)).toBe(false);
     expect(sameHolder(b, a)).toBe(false);
@@ -168,7 +172,8 @@ describe('account-holder.helper (L202) — cas 3 : même titulaire', () => {
   it.each([
     ['M. JEAN DUPONT', 'DUPONT JEAN'],
     ['DUPONT', 'JEAN DUPONT'],
-    ['JEAN-PIERRE DUPONT', 'JEAN DUPONT'],
+    ['JEAN-PIERRE DUPONT', 'DUPONT JEAN-PIERRE'],
+    ['J. DUPONT', 'JEAN DUPONT'],
     ['MARIE MARTIN', 'M JEAN DUPONT ET MME MARIE MARTIN'],
     ['M. OU MME JEAN DUPONT', 'JEAN DUPONT'],
   ])('« %s » et « %s » sont le même titulaire', (a, b) => {

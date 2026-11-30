@@ -36,6 +36,7 @@ vi.mock('@/lib/queries', () => ({
 }));
 vi.mock('@/lib/account-holder-queries', () => ({
   useDecideAccountHolder: () => ({ mutate: () => {}, isPending: false, isError: false }),
+  useReloadStatements: () => () => {},
 }));
 vi.mock('@/lib/api', () => ({ api: { get: async () => ({ anomalies: [{ type: 'duplicate', severity: 'info', title: 'Doublon', detail: 'x', transactionIds: [] }] }) } }));
 vi.mock('recharts', () => ({

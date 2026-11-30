@@ -35,10 +35,21 @@ describe('StatementsController.decideAccountHolder (L202)', () => {
     expect(saveStatement.mock.calls[0][0].accountHolderReview).toBeUndefined();
   });
 
-  it('« keep » retire le signal', async () => {
+  it('« keep » retire le signal et garde le nom lu, laissé de côté', async () => {
     const res = await ctrl.decideAccountHolder('2026-03', { decision: 'keep' });
     expect(res.statement.accountHolder).toBe('JEAN DUPONT');
-    expect(res.statement.accountHolderReview).toBeUndefined();
+    expect(res.statement.accountHolderReview).toMatchObject({ read: 'CLAIRE MARTIN', dismissedAt: expect.any(String) });
+  });
+
+  it('« reopen » revient sur « keep »', async () => {
+    await ctrl.decideAccountHolder('2026-03', { decision: 'keep' });
+    const res = await ctrl.decideAccountHolder('2026-03', { decision: 'reopen' });
+    expect(res.statement.accountHolderReview).toEqual({ read: 'CLAIRE MARTIN', reason: 'differs_from_history' });
+  });
+
+  it('décision déjà prise ailleurs → 409', async () => {
+    await ctrl.decideAccountHolder('2026-03', { decision: 'keep' });
+    await expect(ctrl.decideAccountHolder('2026-03', { decision: 'use-read' })).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('décision inconnue → 400', async () => {

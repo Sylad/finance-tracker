@@ -4,9 +4,11 @@ import type { MonthlyStatement, StatementSummary } from './api';
 export interface AccountHolderReview {
   read: string;
   reason: 'implausible' | 'differs_from_history';
+  /** Posée quand l'utilisateur a laissé ce nom de côté (« keep ») : plus de signal, retour possible. */
+  dismissedAt?: string;
 }
 
-export type AccountHolderDecision = 'use-read' | 'keep';
+export type AccountHolderDecision = 'use-read' | 'keep' | 'reopen';
 
 /** Champs du titulaire posés par le serveur depuis L202 (absents des relevés plus anciens). */
 export type StatementWithHolderReview = MonthlyStatement & {

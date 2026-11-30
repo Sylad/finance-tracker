@@ -63,17 +63,19 @@ export class StatementsController {
   /**
    * L202 — l'utilisateur tranche sur le nom lu écarté d'un relevé :
    * `use-read` le valide comme titulaire (et les autres relevés en attente au
-   * même nom), `keep` garde le titulaire affiché et retire le signal.
+   * même nom), `keep` garde le titulaire affiché et retire le signal,
+   * `reopen` revient sur un `keep`. 409 quand la décision ne s'applique pas
+   * (déjà tranché, par exemple dans un autre onglet).
    */
   @Post(':id/account-holder')
   async decideAccountHolder(@Param('id') id: string, @Body() body: { decision: HolderDecision }) {
-    if (body?.decision !== 'use-read' && body?.decision !== 'keep') {
-      throw new BadRequestException('decision attendue : use-read ou keep');
+    if (!['use-read', 'keep', 'reopen'].includes(body?.decision)) {
+      throw new BadRequestException('decision attendue : use-read, keep ou reopen');
     }
     if (!(await this.storage.getStatement(id))) throw new NotFoundException(`Relevé ${id} introuvable`);
     const all = await this.storage.getAllStatements();
     const changed = decideAccountHolder(id, body.decision, all, new Date().toISOString());
-    if (changed.length === 0) throw new ConflictException(`Aucun titulaire à vérifier sur le relevé ${id}`);
+    if (changed.length === 0) throw new ConflictException(`Titulaire du relevé ${id} déjà tranché`);
     for (const s of changed) await this.storage.saveStatement(s);
     const statement = changed.find((s) => s.id === id) as (typeof changed)[number];
     return { statement, updated: changed.length };

@@ -17,6 +17,8 @@ export interface ExternalAccountBalance {
 export interface AccountHolderReview {
   read: string;
   reason: 'implausible' | 'differs_from_history';
+  /** Date ISO à laquelle l'utilisateur a laissé ce nom de côté (« keep », L202) : plus de signal, retour possible. */
+  dismissedAt?: string;
 }
 
 export interface MonthlyStatement {
@@ -26,7 +28,7 @@ export interface MonthlyStatement {
   uploadedAt: string;
   bankName: string;
   accountHolder: string;
-  /** Présent tant que l'utilisateur n'a pas tranché sur un nom lu écarté (L202). */
+  /** Nom lu écarté (L202) : en attente, ou laissé de côté (`dismissedAt`) ; retiré quand il est validé. */
   accountHolderReview?: AccountHolderReview;
   /** Date ISO à laquelle l'utilisateur a validé `accountHolder` (L202) : il prime sur l'historique. */
   accountHolderConfirmedAt?: string;

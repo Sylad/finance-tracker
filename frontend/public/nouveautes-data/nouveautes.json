@@ -1,7 +1,22 @@
 {
   "project": "finance-tracker",
-  "generated": "2026-11-30 12:05",
+  "generated": "2026-11-30 12:11",
   "entries": [
+    {
+      "slug": "2026-11-30-titulaire-laisse-de-cote-reversible",
+      "title": "Titulaire à vérifier : un choix se défait, un échec se dit en français",
+      "date": "2026-11-30",
+      "lots": [
+        "L202"
+      ],
+      "captures": [
+        "captures/2026-11-30-titulaire-laisse-de-cote-reversible.png"
+      ],
+      "alts": [
+        "Page du relevé d’août 2026 : sous le titre, l’encadré « Nom lu laissé de côté » confirme « Le titulaire reste inconnu. », rappelle « Le relevé indique « 12 RUE DES LILAS 75011 PARIS » ; tu as choisi de laisser le titulaire inconnu. » et propose le bouton « Revenir sur ce choix »."
+      ],
+      "html": "<p>Dans l’encadré « Titulaire à vérifier », chaque bouton dit maintenant ce qu’il fait avant le clic. Quand le nom lu ressemble à une adresse et que le titulaire est inconnu, le second bouton s’appelle « Laisser le titulaire inconnu » (au lieu de « Ignorer »), et la confirmation dit « Le titulaire reste inconnu. ».</p>\n<p>Laisser un nom de côté n’efface plus rien : la page du relevé garde un rappel « Nom lu laissé de côté » avec le nom lu, et le bouton « Revenir sur ce choix » remet l’encadré pour trancher autrement. Ce choix tient aussi quand le relevé est ré-analysé et que le même nom est relu.</p>\n<p>Si ton choix n’a pas pu être enregistré, le message est en français et dit quoi faire : vérifier la connexion quand le serveur est injoignable, réessayer dans un instant quand le serveur a échoué. Si le relevé a déjà été tranché ailleurs (autre onglet ou appareil), les boutons se désactivent et « Recharger le relevé » affiche son état actuel.</p>\n<p>Valider un titulaire ne valide plus avec lui que les relevés en attente qui portent exactement le même nom ; un nom lu avec une adresse, une simple initiale (« J. Dupont ») ou un autre prénom composé n’est plus pris pour lui.</p>"
+    },
     {
       "slug": "2026-11-30-titulaire-a-verifier",
       "title": "Relevés : un titulaire écarté se voit, et un changement de titulaire se valide",
@@ -19,7 +34,7 @@
         "Historique sur téléphone : les lignes de mars et de février 2026 portent la mention orange « titulaire à vérifier » sous le nom de la banque ; janvier n’en a pas.",
         "Page du relevé de mars 2026 après validation : le sous-titre dit « 24 transactions · MME CLAIRE MARTIN » et un encadré vert confirme « « MME CLAIRE MARTIN » est enregistré comme titulaire (1 relevé) »."
       ],
-      "html": "<p>Quand le nom du titulaire lu sur un relevé est écarté — parce qu'il ressemble à une adresse ou à un organisme, ou parce qu'il n'est pas le titulaire de tes relevés précédents — l'application le dit maintenant. La page du relevé affiche un encadré « Titulaire à vérifier » avec le nom lu et celui affiché à la place, et la ligne du mois porte la mention « titulaire à vérifier » dans l'Historique.</p>\n<p>Tu choisis : « Valider le nouveau titulaire » (ou « C'est bien le titulaire » pour un nom pris à tort pour une adresse) enregistre le nom lu ; les autres relevés en attente au même nom sont validés avec lui, et les relevés suivants sont comparés à ce nouveau titulaire. « Garder le titulaire affiché » (ou « Ignorer ») retire simplement l'encadré.</p>\n<p>Le contrôle se trompe aussi moins souvent : un vrai nom qui contient un mot d'adresse (« Pierre de la Place », « Jean Quai », « José Sá ») n'est plus écarté, et une autre personne qui partage seulement le prénom ou le nom du titulaire (« Jean Martin » face à « Jean Dupont ») n'est plus prise pour lui. Un titulaire inconnu s'affiche « Titulaire inconnu » au lieu de « Unknown ».</p>"
+      "html": "<p>Quand le nom du titulaire lu sur un relevé est écarté — parce qu'il ressemble à une adresse ou à un organisme, ou parce qu'il n'est pas le titulaire de tes relevés précédents — l'application le dit maintenant. La page du relevé affiche un encadré « Titulaire à vérifier » avec le nom lu et celui affiché à la place, et la ligne du mois porte la mention « titulaire à vérifier » dans l'Historique.</p>\n<p>Tu choisis : « Valider le nouveau titulaire » (ou « C'est bien le titulaire » pour un nom pris à tort pour une adresse) enregistre le nom lu ; les autres relevés en attente au même nom sont validés avec lui, et les relevés suivants sont comparés à ce nouveau titulaire. « Garder le titulaire affiché » (ou « Laisser le titulaire inconnu ») retire l'encadré, et tu peux revenir sur ce choix.</p>\n<p>Le contrôle se trompe aussi moins souvent : un vrai nom qui contient un mot d'adresse (« Pierre de la Place », « Jean Quai », « José Sá ») n'est plus écarté, et une autre personne qui partage seulement le prénom ou le nom du titulaire (« Jean Martin » face à « Jean Dupont ») n'est plus prise pour lui. Un titulaire inconnu s'affiche « Titulaire inconnu » au lieu de « Unknown ».</p>"
     },
     {
       "slug": "2026-11-20-credits-mois-ecrits-une-seule-facon",

@@ -101,11 +101,17 @@ function normalize(name: string): string {
     .trim();
 }
 
-/** Mots significatifs d'un nom : sans civilité, articles ni initiales. */
+/**
+ * Mots significatifs d'un nom : sans civilité ni article. Une initiale (« J »)
+ * reste un mot, et un prénom composé (« JEAN-PIERRE ») un seul mot (L202,
+ * revue de code : « J. DUPONT » n'est pas « MARIE DUPONT », « JEAN-PIERRE
+ * DUPONT » n'est pas « JEAN DUPONT »).
+ */
 export function holderTokens(name: string): string[] {
   return normalize(name)
-    .split(/[\s-]+/)
-    .filter((t) => t.length >= 2 && !CIVILITIES.has(t));
+    .split(/\s+/)
+    .map((t) => t.replace(/^-+|-+$/g, ''))
+    .filter((t) => t.length >= 1 && !CIVILITIES.has(t));
 }
 
 /** Vrai si la valeur ressemble au nom d'une personne (ni vide, ni adresse, ni organisme). */
@@ -131,9 +137,22 @@ function holderPersons(name: string): Set<string>[] {
     .filter((p) => p.size > 0);
 }
 
+/** Un mot de `a` se retrouve dans `b` : à l'identique, ou une initiale face à un mot qui commence par elle. */
+function tokenIn(t: string, b: Set<string>): boolean {
+  if (b.has(t)) return true;
+  return t.length === 1 && [...b].some((w) => w.startsWith(t));
+}
+
 function isSubset(a: Set<string>, b: Set<string>): boolean {
-  for (const t of a) if (!b.has(t)) return false;
+  for (const t of a) if (!tokenIn(t, b)) return false;
   return true;
+}
+
+/** Même nom lu, aux civilités, à la casse, aux accents et à l'ordre des mots près. */
+export function sameReadName(a: string, b: string): boolean {
+  const ta = [...new Set(holderTokens(a))].sort().join(' ');
+  const tb = [...new Set(holderTokens(b))].sort().join(' ');
+  return ta !== '' && ta === tb;
 }
 
 /**
@@ -213,6 +232,7 @@ export function checkStatementHolder(
   all: MonthlyStatement[],
 ): HolderResolution {
   const stored = all.find((s) => s.id === statement.id);
+  const dismissed = stored?.accountHolderReview?.dismissedAt ? stored.accountHolderReview : null;
   delete statement.accountHolderReview;
   delete statement.accountHolderConfirmedAt;
   if (stored?.accountHolderConfirmedAt) {
@@ -228,20 +248,33 @@ export function checkStatementHolder(
   statement.accountHolder = res.holder;
   if (res.rejected && readSomething(read)) {
     statement.accountHolderReview = { read, reason: res.rejected };
+    // « keep » survit à la ré-analyse quand le même nom est relu (revue de code L202).
+    if (dismissed && sameReadName(dismissed.read, read)) {
+      statement.accountHolderReview.dismissedAt = dismissed.dismissedAt;
+    }
   }
   return res;
 }
 
-export type HolderDecision = 'use-read' | 'keep';
+export type HolderDecision = 'use-read' | 'keep' | 'reopen';
+
+/** Revue qui attend encore la décision de l'utilisateur (ni tranchée, ni laissée de côté). */
+export function isPendingReview(s: MonthlyStatement): boolean {
+  return s.accountHolderReview != null && !s.accountHolderReview.dismissedAt;
+}
 
 /**
  * Décision de l'utilisateur sur le nom lu écarté du relevé `id` (L202) :
  *  - `use-read` : le nom lu devient le titulaire VALIDÉ (il prime ensuite sur
  *    l'historique, cf. establishedHolder) ; les autres relevés en attente qui
- *    portent le même nom (sameHolder) sont validés avec lui ;
- *  - `keep` : le titulaire affiché reste, le signal disparaît.
- * Mute les relevés de `all` et renvoie ceux qui ont changé (vide si le relevé
- * n'a pas de revue en attente).
+ *    portent le MÊME nom lu (`sameReadName`), plausible, sont validés avec lui
+ *    — jamais un nom lu refusé comme adresse ou organisme, même s'il contient
+ *    le nom validé (« MARIE MARTIN 3 RUE X ») ;
+ *  - `keep` : le titulaire affiché reste, le signal disparaît ; le nom lu est
+ *    gardé, laissé de côté (`dismissedAt`), et survit à la ré-analyse ;
+ *  - `reopen` : revient sur un `keep` — le nom lu attend de nouveau une décision.
+ * Mute les relevés de `all` et renvoie ceux qui ont changé (vide si la
+ * décision ne s'applique pas à l'état du relevé : 409 pour le contrôleur).
  */
 export function decideAccountHolder(
   id: string,
@@ -252,14 +285,22 @@ export function decideAccountHolder(
   const target = all.find((s) => s.id === id);
   const review = target?.accountHolderReview;
   if (!target || !review) return [];
+  if (decision === 'reopen') {
+    if (!review.dismissedAt) return [];
+    delete review.dismissedAt;
+    return [target];
+  }
+  if (review.dismissedAt) return [];
   if (decision === 'keep') {
-    delete target.accountHolderReview;
+    review.dismissedAt = now;
     return [target];
   }
   const changed = all.filter(
     (s) =>
       s === target ||
-      (s.accountHolderReview != null && sameHolder(s.accountHolderReview.read, review.read)),
+      (isPendingReview(s) &&
+        isPlausibleHolderName(s.accountHolderReview?.read) &&
+        sameReadName((s.accountHolderReview as { read: string }).read, review.read)),
   );
   for (const s of changed) {
     s.accountHolder = (s.accountHolderReview as { read: string }).read;

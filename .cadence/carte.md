@@ -41,3 +41,9 @@
 - Workflow : import / ré-analyse → `checkStatementHolder` (helper) pose `accountHolderReview` si un nom lu est écarté → l'utilisateur tranche par `POST /api/statements/:id/account-holder` (`use-read` / `keep`) → `decideAccountHolder` ; `use-read` valide aussi les autres relevés en attente au même nom.
 - Décisions : le titulaire validé (`accountHolderConfirmedAt`) prime sur la fréquence et sur la ré-analyse du même relevé ; « même titulaire » = inclusion de tous les mots d'une personne (plus un seul mot commun) ; mots d'adresse ambigus refusés seulement en contexte d'adresse. Le nom lu est toujours gardé : la règle se change sans perte, l'utilisateur corrige d'un clic.
 - `StatementNotFound` sorti de `statement.$id.tsx` (la fonction de page est au-delà du seuil figé : on n'y ajoute pas de lignes).
+
+## Décisions (L202, corrections des revues code et UX)
+- Propagation de `use-read` : seulement aux relevés en attente dont le nom lu est le MÊME (`sameReadName`) et plausible ; jamais une revue « implausible » ni un nom laissé de côté.
+- « Même titulaire » : initiale = mot qui commence par elle ; prénom composé = un seul mot (« JEAN-PIERRE DUPONT » ≠ « JEAN DUPONT », aussi pour l'historique).
+- `keep` ne supprime plus le nom lu : `accountHolderReview.dismissedAt`, encadré neutre « Nom lu laissé de côté » + « Revenir sur ce choix » (`reopen`) ; survit à la ré-analyse si le même nom est relu.
+- Encadré : libellé « Laisser le titulaire inconnu » (plus « Ignorer »), phrase d'action avant le clic, guillemets à espaces insécables, focus sur la confirmation (`role=status`, tabIndex -1), erreurs en français (`decisionErrorText`), 409 → boutons désactivés + « Recharger le relevé », spinner `motion-safe:animate-spin` (ce spinner seulement).
