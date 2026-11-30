@@ -2268,6 +2268,7 @@ lots:
     title: "Suite de L195 (revue 30-11) : un test garde la découpe Rolldown et le préchargement (recharts jamais dans les modulepreload d'index.html, groupes react-vendor/tanstack présents) — frontend/vite.config.ts:31-50"
     status: done
     estimate: 1
+    delivered: { date: 2026-11-30, sha: 0b881a4fb4e8182c7ffacf9e1c12527981b08508 }
     created: 2026-11-30
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "conforme (3c05653) : 7 tests, ~0,7 s, échoue à chaque découpe retirée, ne laisse ni dist/ ni dossier ; mineur : build du test sous NODE_ENV=test (React de dev)", commit: 3c05653e1c44eb059829c0e164b9a7b49cb6adbb }
