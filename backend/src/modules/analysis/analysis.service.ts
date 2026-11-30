@@ -11,6 +11,7 @@ import { Transaction, TransactionCategory } from '../../models/transaction.model
 import { RecurringCredit } from '../../models/recurring-credit.model';
 import { applyMerchantDictionary, MERCHANT_DICTIONARY_VERSION } from '../category-rules/merchant-dictionary';
 import { applyExceptionalIncomeRule, ExceptionalIncomeFlag } from './exceptional-income.helper';
+import { resolveAccountHolder, UNKNOWN_HOLDER } from './account-holder.helper';
 
 @Injectable()
 export class AnalysisService {
@@ -38,6 +39,7 @@ export class AnalysisService {
       );
     }
     candidate.transactions = await this.categorize(candidate.transactions);
+    await this.applyAccountHolder(candidate);
     await this.applyExceptionalIncome(candidate);
     await this.snapshots.takeSnapshot(`before-reanalyze-${id}`);
     await this.storage.saveStatement(candidate);
@@ -87,11 +89,29 @@ export class AnalysisService {
     return flags;
   }
 
+  /**
+   * Titulaire lu par Claude contrôlé contre l'historique stocké (L198) : un nom
+   * vide, une adresse, un organisme ou un nom étranger au titulaire établi par
+   * les relevés précédents est remplacé. Mute `statement` en place ; ne persiste pas.
+   */
+  async applyAccountHolder(statement: MonthlyStatement): Promise<void> {
+    const previous = (await this.storage.getAllStatements()).filter((s) => s.id !== statement.id);
+    const { holder, rejected } = resolveAccountHolder(statement.accountHolder, previous);
+    if (rejected) {
+      // Aucun nom dans le journal : ce sont des données personnelles.
+      const why = rejected === 'implausible' ? 'vide, adresse ou organisme' : 'différent du titulaire des relevés précédents';
+      const kept = holder === UNKNOWN_HOLDER ? 'titulaire inconnu' : 'titulaire des relevés précédents retenu';
+      this.logger.warn(`Titulaire lu sur ${statement.id} refusé (${why}) : ${kept}`);
+    }
+    statement.accountHolder = holder;
+  }
+
   async analyzeAndPersist(pdfBuffer: Buffer): Promise<AnalysisResponse> {
     const result = await this.anthropic.analyzeBankStatement(pdfBuffer);
     const statement = this.buildStatement(result);
 
     statement.transactions = await this.categorize(statement.transactions);
+    await this.applyAccountHolder(statement);
     await this.applyExceptionalIncome(statement);
     const existing = await this.storage.getStatement(statement.id);
     const replaced = existing !== null;
@@ -167,7 +187,7 @@ export class AnalysisService {
       year,
       uploadedAt: new Date().toISOString(),
       bankName: result.bankName ?? 'Unknown',
-      accountHolder: result.accountHolder ?? 'Unknown',
+      accountHolder: result.accountHolder ?? UNKNOWN_HOLDER,
       currency,
       openingBalance: result.openingBalance ?? 0,
       closingBalance: result.closingBalance ?? 0,

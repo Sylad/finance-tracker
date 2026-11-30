@@ -1,5 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
-import { AnthropicParseError, AnthropicService } from './anthropic.service';
+import { ACCOUNT_HOLDER_DESCRIPTION, AnthropicParseError, AnthropicService } from './anthropic.service';
 import { expectAutoStrictCall } from './forced-tool-spec';
 
 // Chemins volontairement hors `required` (strict autorise les propriétés optionnelles ;
@@ -57,6 +57,22 @@ describe('AnthropicService — tool_choice auto + outil strict (L76)', () => {
     await service.analyzeBankStatement(Buffer.from('%PDF'));
     expect(stream).toHaveBeenCalledTimes(1);
     expectAutoStrictCall(stream.mock.calls[0][0], 'extract_transactions', OPTIONAL);
+  });
+
+  it('phase 1 : la consigne du titulaire (L198) est dans l\'outil et dans le prompt système', async () => {
+    const { service, stream } = setup(
+      [toolMsg('extract_transactions', P1_INPUT)],
+      [toolMsg('analyze_finances', P2_INPUT)],
+    );
+    await service.analyzeBankStatement(Buffer.from('%PDF'));
+    const req = stream.mock.calls[0][0];
+    const holder = req.tools[0].input_schema.properties.accountHolder;
+    expect(holder).toEqual({ type: 'string', description: ACCOUNT_HOLDER_DESCRIPTION });
+    expect(holder.description).toMatch(/Ce n'est PAS le premier nom de la page/);
+    expect(holder.description).toMatch(/tiers/);
+    expect(holder.description).toMatch(/chaîne vide/);
+    expect(req.system).toMatch(/TITULAIRE DU COMPTE \(accountHolder\)/);
+    expect(req.system).toMatch(/pas le premier nom qui apparaît sur la page 1/);
   });
 
   it('phase 2 (analyze_finances) : requête conforme', async () => {

@@ -61,12 +61,12 @@ describe('AnalysisService.applyExceptionalIncome', () => {
 
 describe('AnalysisService — resynchro épargne en replay (L5)', () => {
   let svc: AnalysisService;
-  let storage: { getStatement: jest.Mock; saveStatement: jest.Mock };
+  let storage: { getStatement: jest.Mock; saveStatement: jest.Mock; getAllStatements: jest.Mock };
   let autoSync: { removeForStatement: jest.Mock; syncStatement: jest.Mock };
   const stmt = salaryStmt('2026-03', 3000);
 
   beforeEach(async () => {
-    storage = { getStatement: jest.fn(), saveStatement: jest.fn() };
+    storage = { getStatement: jest.fn(), saveStatement: jest.fn(), getAllStatements: jest.fn().mockResolvedValue([]) };
     autoSync = { removeForStatement: jest.fn(), syncStatement: jest.fn() };
     const mod = await Test.createTestingModule({
       providers: [
@@ -105,7 +105,7 @@ describe('AnalysisService — resynchro épargne en replay (L5)', () => {
 
 describe('AnalysisService — dictionnaire de marchands (L75)', () => {
   let svc: AnalysisService;
-  let storage: { getStatement: jest.Mock; saveStatement: jest.Mock };
+  let storage: { getStatement: jest.Mock; saveStatement: jest.Mock; getAllStatements: jest.Mock };
   let rules: { applyWithHits: jest.Mock };
   let logSpy: jest.SpyInstance;
 
@@ -122,7 +122,7 @@ describe('AnalysisService — dictionnaire de marchands (L75)', () => {
   };
 
   beforeEach(async () => {
-    storage = { getStatement: jest.fn().mockResolvedValue(null), saveStatement: jest.fn() };
+    storage = { getStatement: jest.fn().mockResolvedValue(null), saveStatement: jest.fn(), getAllStatements: jest.fn().mockResolvedValue([]) };
     rules = { applyWithHits: jest.fn().mockImplementation(async (t) => ({ transactions: t, matchedIds: new Set() })) };
     const mod = await Test.createTestingModule({
       providers: [
@@ -192,5 +192,74 @@ describe('AnalysisService — dictionnaire de marchands (L75)', () => {
     const a = storage.saveStatement.mock.calls[0][0].transactions[0];
     expect(a.description).toBe('PAIEMENT CB 1203 CARREFOUR MARKET 12/03');
     expect(a.normalizedDescription).toBe('paiement cb carrefour market');
+  });
+});
+
+describe('AnalysisService — titulaire du relevé (L198)', () => {
+  let svc: AnalysisService;
+  let storage: { getStatement: jest.Mock; saveStatement: jest.Mock; getAllStatements: jest.Mock };
+  let warnSpy: jest.SpyInstance;
+  const holderStmt = (id: string, accountHolder: string): MonthlyStatement => ({ ...salaryStmt(id, 3000), accountHolder });
+
+  const build = async (readHolder: string, history: MonthlyStatement[]) => {
+    storage = {
+      getStatement: jest.fn().mockResolvedValue(null),
+      saveStatement: jest.fn(),
+      getAllStatements: jest.fn().mockResolvedValue(history),
+    };
+    const mod = await Test.createTestingModule({
+      providers: [
+        AnalysisService,
+        { provide: AnthropicService, useValue: { analyzeBankStatement: jest.fn().mockResolvedValue({ suggestedRecurringExpenses: [] }) } },
+        { provide: StorageService, useValue: storage },
+        { provide: SnapshotService, useValue: { takeSnapshot: jest.fn() } },
+        { provide: AutoSyncService, useValue: { removeForStatement: jest.fn(), syncStatement: jest.fn() } },
+        { provide: CategoryRulesService, useValue: { applyWithHits: jest.fn().mockImplementation(async (t) => ({ transactions: t, matchedIds: new Set() })) } },
+        { provide: ScoreCalculatorService, useValue: {} },
+      ],
+    }).compile();
+    svc = mod.get(AnalysisService);
+    jest.spyOn(svc as any, 'buildStatement').mockReturnValue(holderStmt('2026-03', readHolder));
+    jest.spyOn(svc, 'applyExceptionalIncome').mockResolvedValue([]);
+    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const history = [holderStmt('2026-01', 'M. JEAN DUPONT'), holderStmt('2026-02', 'DUPONT JEAN')];
+
+  it('un nom de tiers différent du titulaire établi est remplacé avant la sauvegarde', async () => {
+    await build('MME CLAIRE MARTIN', history);
+    const { statement } = await svc.analyzeAndPersist(Buffer.from(''));
+    expect(statement.accountHolder).toBe('M. JEAN DUPONT');
+    expect(storage.saveStatement.mock.calls[0][0].accountHolder).toBe('M. JEAN DUPONT');
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/refusé \(différent du titulaire/));
+  });
+
+  it('le journal ne contient aucun nom (données personnelles)', async () => {
+    await build('MME CLAIRE MARTIN', history);
+    await svc.analyzeAndPersist(Buffer.from(''));
+    const logged = warnSpy.mock.calls.map((c) => String(c[0])).join(' ');
+    expect(logged).not.toMatch(/MARTIN|DUPONT/);
+  });
+
+  it('une adresse lue comme titulaire, sans historique → titulaire inconnu', async () => {
+    await build('12 RUE DES LILAS 75011 PARIS', []);
+    const { statement } = await svc.analyzeAndPersist(Buffer.from(''));
+    expect(statement.accountHolder).toBe('Unknown');
+  });
+
+  it('le titulaire établi relu sous une autre forme est gardé tel que lu', async () => {
+    await build('Monsieur Jean Dupont', history);
+    const { statement } = await svc.analyzeAndPersist(Buffer.from(''));
+    expect(statement.accountHolder).toBe('Monsieur Jean Dupont');
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('ré-analyse : le relevé lui-même ne compte pas dans l\'historique', async () => {
+    await build('MME CLAIRE MARTIN', [holderStmt('2026-03', 'JEAN DUPONT'), holderStmt('2026-03', 'JEAN DUPONT')]);
+    storage.getStatement.mockResolvedValue(holderStmt('2026-03', 'JEAN DUPONT'));
+    const { statement } = await svc.reanalyzeStatement('2026-03', Buffer.from(''));
+    expect(statement.accountHolder).toBe('MME CLAIRE MARTIN');
   });
 });

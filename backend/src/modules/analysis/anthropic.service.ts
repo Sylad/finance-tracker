@@ -70,6 +70,19 @@ export interface ClaudeRecurringCredit {
   category: string;
 }
 
+/**
+ * Consigne du titulaire (L198) : sous l'API 2026-10-21, le modèle prenait le
+ * premier nom de la page 1 (adresse d'un tiers) pour le titulaire. Le nom lu
+ * est ensuite contrôlé par `resolveAccountHolder` (account-holder.helper.ts).
+ */
+export const ACCOUNT_HOLDER_DESCRIPTION =
+  "Titulaire du compte relevé : la personne au nom de laquelle CE compte est ouvert, " +
+  "lue dans la rubrique 'Titulaire', l'intitulé du compte ou le bloc destinataire du courrier, " +
+  "à côté du numéro de compte du relevé. Nom et prénom seulement, sans civilité ni adresse. " +
+  "Ce n'est PAS le premier nom de la page : jamais l'adresse ou le nom d'un tiers, de la banque, " +
+  "de l'agence ou du centre financier, ni le bénéficiaire ou l'émetteur d'une opération. " +
+  "Si le titulaire n'est pas lisible avec certitude, renvoie une chaîne vide.";
+
 // Phase 1 tool: compact transaction extraction
 const EXTRACT_TRANSACTIONS_TOOL: Anthropic.Tool = {
   name: 'extract_transactions',
@@ -87,7 +100,10 @@ const EXTRACT_TRANSACTIONS_TOOL: Anthropic.Tool = {
           "'amortization_plan' = tableau/plan d'amortissement d'un prêt. 'invoice' = facture. 'other' = tout le reste.",
       },
       bankName: { type: 'string' },
-      accountHolder: { type: 'string' },
+      accountHolder: {
+        type: 'string',
+        description: ACCOUNT_HOLDER_DESCRIPTION,
+      },
       currency: { type: 'string', description: 'ISO 4217 e.g. EUR' },
       openingBalance: { type: 'number' },
       closingBalance: { type: 'number' },
@@ -419,7 +435,7 @@ export class AnthropicService {
       model: CLAUDE_MODEL,
       max_tokens: maxTokens,
       output_config: EXTRACTION_OUTPUT_CONFIG,
-      system: "Tu es un spécialiste de l'extraction de données bancaires françaises. AVANT TOUT, identifie documentType : si le PDF n'est PAS un relevé de compte bancaire (ex : relevé de crédit Sofinco/Cofidis/FLOA/Carrefour/CA Consumer Finance, plan d'amortissement, facture), renseigne documentType en conséquence et laisse transactions vide — n'invente pas de relevé bancaire. Sinon (documentType='bank_statement') : extrais toutes les transactions du PDF de relevé bancaire en appelant l'outil extract_transactions. Sois exhaustif — inclus chaque transaction. Utilise des libellés courts (60 caractères max).\n\nFORMAT DES DATES — règle critique :\nLes dates dans les relevés bancaires français sont au format JOUR/MOIS/ANNÉE (DD/MM/YYYY ou DD/MM/YY). Tu dois ABSOLUMENT respecter cet ordre. NE JAMAIS interpréter à l'américaine (MM/DD).\n  - 10/02/2026 = 10 février 2026 → 2026-02-10 (PAS 2026-10-02 ni 2026-03-10)\n  - 09/03/26 = 9 mars 2026 → 2026-03-09\n  - 01/12/2025 = 1er décembre 2025 → 2025-12-01\nSi tu vois deux colonnes 'Date opération' et 'Date valeur', utilise toujours la 'Date opération' (la première).\nSi tu vois une date écrite en lettres ('15 janvier 2026'), convertis-la pareil (2026-01-15).\nEn cas de doute, vérifie que la date que tu produis est cohérente avec la période globale du relevé (un relevé édité le 9 mars couvre principalement février).\n\nSi le PDF contient une section 'Vos autres comptes' (ou équivalent listant les soldes d'autres comptes du client : Livret A, PEL, etc.), remplis externalAccountBalances.\n\nPour chaque virement (libellé débutant par 'VIREMENT POUR' ou similaire), si le libellé mentionne un numéro de compte destinataire, capture-le dans targetAccountNumber." + "\n\n" + onlyToolInstruction('extract_transactions'),
+      system: "Tu es un spécialiste de l'extraction de données bancaires françaises. AVANT TOUT, identifie documentType : si le PDF n'est PAS un relevé de compte bancaire (ex : relevé de crédit Sofinco/Cofidis/FLOA/Carrefour/CA Consumer Finance, plan d'amortissement, facture), renseigne documentType en conséquence et laisse transactions vide — n'invente pas de relevé bancaire. Sinon (documentType='bank_statement') : extrais toutes les transactions du PDF de relevé bancaire en appelant l'outil extract_transactions. Sois exhaustif — inclus chaque transaction. Utilise des libellés courts (60 caractères max).\n\nFORMAT DES DATES — règle critique :\nLes dates dans les relevés bancaires français sont au format JOUR/MOIS/ANNÉE (DD/MM/YYYY ou DD/MM/YY). Tu dois ABSOLUMENT respecter cet ordre. NE JAMAIS interpréter à l'américaine (MM/DD).\n  - 10/02/2026 = 10 février 2026 → 2026-02-10 (PAS 2026-10-02 ni 2026-03-10)\n  - 09/03/26 = 9 mars 2026 → 2026-03-09\n  - 01/12/2025 = 1er décembre 2025 → 2025-12-01\nSi tu vois deux colonnes 'Date opération' et 'Date valeur', utilise toujours la 'Date opération' (la première).\nSi tu vois une date écrite en lettres ('15 janvier 2026'), convertis-la pareil (2026-01-15).\nEn cas de doute, vérifie que la date que tu produis est cohérente avec la période globale du relevé (un relevé édité le 9 mars couvre principalement février).\n\nTITULAIRE DU COMPTE (accountHolder) : c'est la personne à qui appartient le compte relevé (rubrique 'Titulaire', intitulé du compte, destinataire du courrier), pas le premier nom qui apparaît sur la page 1. Ignore les adresses et noms de tiers, de la banque, de l'agence, du centre financier et des contreparties des opérations. En cas de doute, laisse accountHolder vide.\n\nSi le PDF contient une section 'Vos autres comptes' (ou équivalent listant les soldes d'autres comptes du client : Livret A, PEL, etc.), remplis externalAccountBalances.\n\nPour chaque virement (libellé débutant par 'VIREMENT POUR' ou similaire), si le libellé mentionne un numéro de compte destinataire, capture-le dans targetAccountNumber." + "\n\n" + onlyToolInstruction('extract_transactions'),
       tools: [EXTRACT_TRANSACTIONS_TOOL],
       tool_choice: AUTO_TOOL_CHOICE,
       messages: [{
