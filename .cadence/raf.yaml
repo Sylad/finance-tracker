@@ -2312,7 +2312,7 @@ lots:
     notes:
       - { date: 2026-11-30, text: "QA du 30-11 (L202) : l'encadré « Titulaire à vérifier » n'apparaît pas en démo, donc invérifiable en prod. Ajouter à la démo un relevé au titulaire à vérifier, et la ligne d'attentes « /history/<mois> shows: encadré Titulaire à vérifier quand le titulaire diffère » dans docs/qa/expectations.md" }
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: conforme (tmp/lead/revue-L204.md ; remise en place horaire de la démo jugée sûre), commit: 3fd4ef29eef437152094b02a32544000bb4f2647 }
+    review: { date: 2026-11-30, verdict: conforme (tmp/lead/revue-L204.md) — reposé après le commit des Nouveautés régénérées, commit: 87cfa8b64be94bc8dddb9854ee3178f55f291711 }
     finished: 2026-11-30
   - id: L205
     title: Article finance-tracker à rafraîchir
