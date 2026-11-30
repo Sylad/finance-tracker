@@ -2225,6 +2225,8 @@ lots:
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "conforme Revue 30-11 (bilans/2026-11-30/finance-L195-code.md) : 0 bloquant, 0 majeur ; build, tsc, Vitest 1012, plan-data --leaks (force gardée, contrôles négatifs), nginx cache verts ; recharts jamais préchargé. Notes : découpe/préchargement sans test (L200), gzip recharts 136,4 kB et non 135.", commit: 4829ec0e2f71f5e330870557eb95b2ff9c575b99 }
     finished: 2026-11-30
+    notes:
+      - { date: 2026-11-30, text: "QA 30-11 conforme : 21/21 routes à 1440 et 390, 0 erreur console ; recharts hors modulepreload, chargé à la demande sur 8 routes. À voir dans L200 : à 390 l'accueil charge recharts sans afficher de graphique. Rapport bilans/2026-11-30/finance-L195-qa.md" }
   - id: L196
     title: "TypeScript 5.9 → 6.0.3, @nestjs/cli 12.0.15 et @nestjs/schematics 12.0.17 au backend (suite de L188, qui n'a pu livrer que les tsconfig : lot config: true) — overrides npm glob ^14.0.6 et minimatch ^11.0.9 sous test-exclude (audit complet à 0), passage par --config avec allowOutsidePaths: true dans le test L49, README et page À propos à « TypeScript 6 », cas de test des versions de package.json ; tout mesuré au premier passage de L188 (009ff76) ; npm ci avant les tests"
     status: done
