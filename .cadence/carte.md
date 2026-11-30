@@ -54,3 +54,8 @@
 - Mois en milieu de phrase : `monthInSentence` (« avril 2026 ») et `ofMonthInSentence` (« d’avril », « de mai ») dans `lib/utils.ts` ; `formatMonth` (« Avril 2026 ») reste pour les titres et le « vs Avril 2026 » de l'écart.
 - Sans mois précédent, aucune catégorie n'est marquée « nouveau » (le badge n'a de sens qu'avec un point de comparaison). « Mois précédent » reste le mois calendaire, pas le dernier relevé existant.
 - `docs/qa/expectations.md` : section « relevé le plus ancien » (phrase présente, aucune requête vers le mois précédent).
+
+## Décisions (L204 — tiret omis d'un prénom composé, titulaire à vérifier en démo)
+- `sameHolder` : les mots d'un nom qui se suivent, dans l'ordre, comme les parties d'un prénom composé de l'autre nom sont recollés avant la comparaison (`joinCompounds`) : « JEAN PIERRE DUPONT » = « JEAN-PIERRE DUPONT » = « DUPONT JEAN PIERRE » ; restent différents « JEAN-PIERRE DUPONT » / « JEAN DUPONT », « PIERRE JEAN DUPONT » / « JEAN-PIERRE DUPONT », « JEAN PIERRE » / « JEAN-MARC ». `sameReadName` (propagation de `use-read`) n'est pas changé.
+- Démo : le DERNIER relevé des fixtures porte `accountHolderReview` (nom lu « Mme Camille Exemple », `differs_from_history`, titulaire affiché « Alex Démo ») ; test `demo-holder-review.spec.ts` (la revue est celle que poserait `resolveAccountHolder` face aux autres relevés). Le rafraîchissement horaire de la démo (`restoreHolderReviews`) remet titulaire et revue des fixtures en place si un visiteur a tranché.
+- `docs/qa/expectations.md` : ligne « encadré Titulaire à vérifier » sous `/history/<mois du dernier relevé>`.

@@ -165,6 +165,9 @@ describe('account-holder.helper (L202) — cas 3 : même titulaire', () => {
     ['J. DUPONT', 'MARIE DUPONT'],
     ['JEAN-PIERRE DUPONT', 'JEAN DUPONT'],
     ['JEAN-PIERRE DUPONT', 'PIERRE DUPONT'],
+    // L204 : le tiret omis ne rapproche que les mots qui se suivent dans le même ordre.
+    ['JEAN PIERRE DUPONT', 'JEAN-MARC DUPONT'],
+    ['PIERRE JEAN DUPONT', 'JEAN-PIERRE DUPONT'],
   ])('« %s » n’est pas le titulaire « %s »', (a, b) => {
     expect(sameHolder(a, b)).toBe(false);
     expect(sameHolder(b, a)).toBe(false);
@@ -176,9 +179,28 @@ describe('account-holder.helper (L202) — cas 3 : même titulaire', () => {
     ['J. DUPONT', 'JEAN DUPONT'],
     ['MARIE MARTIN', 'M JEAN DUPONT ET MME MARIE MARTIN'],
     ['M. OU MME JEAN DUPONT', 'JEAN DUPONT'],
+    // L204 : une banque qui omet le tiret d'un prénom composé.
+    ['JEAN PIERRE DUPONT', 'JEAN-PIERRE DUPONT'],
+    ['M. DUPONT JEAN PIERRE', 'JEAN-PIERRE DUPONT'],
+    ['Jean Pierre Dupont', 'M JEAN-PIERRE DUPONT ET MME MARIE MARTIN'],
   ])('« %s » et « %s » sont le même titulaire', (a, b) => {
     expect(sameHolder(a, b)).toBe(true);
     expect(sameHolder(b, a)).toBe(true);
+  });
+  it('L204 : « JEAN PIERRE DUPONT » sans tiret face à « JEAN-PIERRE DUPONT » établi est gardé', () => {
+    const h = [st('a', 'JEAN-PIERRE DUPONT'), st('b', 'JEAN-PIERRE DUPONT')];
+    expect(resolveAccountHolder('JEAN PIERRE DUPONT', h)).toEqual({
+      holder: 'JEAN PIERRE DUPONT',
+      rejected: null,
+    });
+    expect(resolveAccountHolder('JEAN DUPONT', h).rejected).toBe('differs_from_history');
+  });
+  it('L204 : les deux graphies comptent ensemble pour établir le titulaire', () => {
+    const h = [st('a', 'JEAN PIERRE DUPONT'), st('b', 'JEAN-PIERRE DUPONT')];
+    expect(resolveAccountHolder('JEAN MARTIN', h)).toEqual({
+      holder: 'JEAN PIERRE DUPONT',
+      rejected: 'differs_from_history',
+    });
   });
   it('un tiers qui partage le prénom du titulaire établi est écarté', () => {
     const h = [st('a', 'JEAN DUPONT'), st('b', 'JEAN DUPONT')];

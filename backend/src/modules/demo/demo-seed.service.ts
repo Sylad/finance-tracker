@@ -121,6 +121,7 @@ export class DemoSeedService implements OnApplicationBootstrap, OnModuleDestroy 
     ) {
       this.writeHistory(demoDir, loaded.fixtures, false);
       this.refreshInstallment(demoDir, loaded.fixtures);
+      this.restoreHolderReviews(demoDir, loaded.fixtures);
       return;
     }
     for (const f of fs.readdirSync(path.join(demoDir, 'statements'))) {
@@ -154,6 +155,31 @@ export class DemoSeedService implements OnApplicationBootstrap, OnModuleDestroy 
       }
     } catch (e) {
       this.logger.warn(`Recalage du paiement en plusieurs fois impossible : ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * L204 : la démo montre l'encadré « Titulaire à vérifier » (L202). Un
+   * visiteur qui tranche (valider le nom lu, le laisser de côté) le fait
+   * disparaître : à chaque rafraîchissement, le titulaire et la revue des
+   * fixtures sont remis en place, le reste du relevé intact.
+   */
+  private restoreHolderReviews(demoDir: string, f: Record<string, unknown>): void {
+    for (const fixture of f.statements as MonthlyStatement[]) {
+      if (!fixture.accountHolderReview) continue;
+      const file = path.join(demoDir, 'statements', `${fixture.id}.json`);
+      try {
+        const stmt = JSON.parse(fs.readFileSync(file, 'utf8')) as MonthlyStatement;
+        const intact =
+          stmt.accountHolder === fixture.accountHolder &&
+          !stmt.accountHolderConfirmedAt &&
+          JSON.stringify(stmt.accountHolderReview) === JSON.stringify(fixture.accountHolderReview);
+        if (intact) continue;
+        delete stmt.accountHolderConfirmedAt;
+        atomicWriteJsonSync(file, { ...stmt, accountHolder: fixture.accountHolder, accountHolderReview: fixture.accountHolderReview });
+      } catch (e) {
+        this.logger.warn(`Remise en place du titulaire à vérifier impossible : ${(e as Error).message}`);
+      }
     }
   }
 

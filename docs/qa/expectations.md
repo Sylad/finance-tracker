@@ -48,6 +48,7 @@ Ouvrir le relevé le plus récent de `/history`, pas une URL en dur.
 shows: « N / N transactions » (tous les relevés listés) dans un `[role=status]`, RÉPARTITION DES DÉPENSES avec une ligne par poste portant `aria-pressed`, 3 filtres (Tout, Crédit, Débit) portant `aria-pressed`, puces de catégorie à contraste ≥ 4,5:1 sur leur fond rendu (L80)
 shows: la liste des transactions est focalisable (`tabindex="0"`) à 1440 px seulement ; à 390 px elle ne défile pas et n'a pas de `tabindex` (L23)
 shows: à 390 px, chaque ligne de transaction tient dans la largeur (aucun défilement horizontal), montant avec € sur la première rangée, · récurrent sur une seule ligne
+shows: encadré Titulaire à vérifier quand le titulaire diffère — sur ce relevé de démo, le nom lu « Mme Camille Exemple » diffère du titulaire établi « Alex Démo » : sous l'en-tête, l'encadré « Titulaire à vérifier » cite ce nom lu avec ses deux choix (« Valider le nouveau titulaire », « Garder le titulaire affiché ») ; dans `/history`, ce relevé (et lui seul) porte la mention « titulaire à vérifier » sous la banque. La démo remet l'encadré en place au plus tard une heure après qu'un visiteur a tranché (L204)
 api: /api/statements/<mois>, /api/statements/<mois>/anomalies
 may be empty when aucune anomalie (`/anomalies`)
 

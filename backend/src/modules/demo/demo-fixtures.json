@@ -1641,6 +1641,10 @@
       "uploadedAt": "2026-04-09T10:00:00Z",
       "bankName": "La Banque Postale",
       "accountHolder": "Alex Démo",
+      "accountHolderReview": {
+        "read": "Mme Camille Exemple",
+        "reason": "differs_from_history"
+      },
       "currency": "EUR",
       "openingBalance": 1442.05,
       "closingBalance": 1450.93,

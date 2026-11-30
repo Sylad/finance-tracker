@@ -128,13 +128,33 @@ export function isPlausibleHolderName(
 
 /**
  * Personnes d'un nom lu : « M JEAN DUPONT ET MME MARIE MARTIN » en donne deux.
- * Chaque personne est l'ensemble de ses mots significatifs.
+ * Chaque personne est la liste ordonnée de ses mots significatifs.
  */
-function holderPersons(name: string): Set<string>[] {
+function holderPersons(name: string): string[][] {
   return normalize(name)
     .split(/\b(?:ET|OU)\b/)
-    .map((part) => new Set(holderTokens(part)))
-    .filter((p) => p.size > 0);
+    .map((part) => holderTokens(part))
+    .filter((p) => p.length > 0);
+}
+
+/**
+ * L204 : une banque omet parfois le tiret d'un prénom composé. Les mots de
+ * `words` qui se suivent, dans l'ordre, comme les parties d'un mot composé de
+ * `ref` (« JEAN PIERRE » face à « JEAN-PIERRE ») sont recollés. Rien d'autre :
+ * « JEAN DUPONT » ne devient jamais « JEAN-PIERRE DUPONT ».
+ */
+function joinCompounds(words: string[], ref: string[]): string[] {
+  const out = [...words];
+  for (const compound of ref) {
+    const parts = compound.split('-').filter((x) => x !== '');
+    if (parts.length < 2) continue;
+    for (let i = 0; i + parts.length <= out.length; i++) {
+      if (parts.every((p, k) => out[i + k] === p)) {
+        out.splice(i, parts.length, compound);
+      }
+    }
+  }
+  return out;
 }
 
 /** Un mot de `a` se retrouve dans `b` : à l'identique, ou une initiale face à un mot qui commence par elle. */
@@ -146,6 +166,13 @@ function tokenIn(t: string, b: Set<string>): boolean {
 function isSubset(a: Set<string>, b: Set<string>): boolean {
   for (const t of a) if (!tokenIn(t, b)) return false;
   return true;
+}
+
+/** Même personne : tous les mots de l'une dans l'autre, tiret omis d'un prénom composé près. */
+function samePerson(x: string[], y: string[]): boolean {
+  const a = new Set(joinCompounds(x, y));
+  const b = new Set(joinCompounds(y, x));
+  return isSubset(a, b) || isSubset(b, a);
 }
 
 /** Même nom lu, aux civilités, à la casse, aux accents et à l'ordre des mots près. */
@@ -160,12 +187,12 @@ export function sameReadName(a: string, b: string): boolean {
  * personne de l'autre (« DUPONT » ⊂ « JEAN DUPONT », « DUPONT JEAN » =
  * « M. JEAN DUPONT », co-titulaire « MARIE MARTIN » d'un compte joint). Un seul
  * mot commun ne suffit plus : « JEAN MARTIN » n'est pas « JEAN DUPONT ».
+ * L204 : « JEAN PIERRE DUPONT » est « JEAN-PIERRE DUPONT » (tiret omis par la
+ * banque), qui reste différent de « JEAN DUPONT ».
  */
 export function sameHolder(a: string, b: string): boolean {
   const pb = holderPersons(b);
-  return holderPersons(a).some((x) =>
-    pb.some((y) => isSubset(x, y) || isSubset(y, x)),
-  );
+  return holderPersons(a).some((x) => pb.some((y) => samePerson(x, y)));
 }
 
 /**
