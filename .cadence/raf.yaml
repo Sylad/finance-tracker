@@ -2259,6 +2259,7 @@ lots:
     title: "Suite de L194 (revue 30-11) : tailwind-merge 2.x (fait pour Tailwind 3) prend bg-linear-to-* pour une couleur de fond — un cn() qui ajoute un fond effacerait le dégradé ; monter tailwind-merge 3 et tester ce cas, plus des tests des deux corrections de mise en page (recent-statements.tsx, score-ring.tsx:55). Mesure : test cn() rouge en 2.x, vert en 3"
     status: done
     estimate: 0.25
+    delivered: { date: 2026-11-30, sha: 1f3d8478153f0b7c52e28062576a66c252fd07f8 }
     created: 2026-11-30
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "conforme : tailwind-merge 3, test cn() du dégradé + tests des corrections de L194, revu par le lead", commit: 384b2ccddd98f4db03bb506d282f9652fd765ed2 }
