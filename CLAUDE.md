@@ -59,9 +59,11 @@ App perso de suivi financier perso : instance aux vraies données en local sur B
   `cadence deliver` attend tous les runs du sha — un plan périmé bloque la livraison.
 - **Tests Jest du backend en CI** (L53) : `.github/workflows/backend-checks.yml`, à
   chaque push sans filtre de chemins et sur les pull requests — `npm ci --no-audit
-  --no-fund`, `npm run typecheck` (`tsc --noEmit`, specs comprises, L59) puis `npm test`
-  dans `backend/`, Node 24 ; rejouable tel quel en local. Le type-check ne tourne que
-  là : une spec mal typée rend ce run rouge (livraison bloquée) mais n'empêche pas
+  --no-fund`, `npm run typecheck` (`tsc --noEmit`, specs comprises, L59), `npm test`
+  puis `npm run test:e2e` (L201 : `test/*.e2e-spec.ts`, que `npm test` ne voit pas ;
+  la spec pose elle-même PIN de test, `DATA_DIR` jetable et clé factice, ~4 s ; gardé
+  par `frontend/src/lib/ci-workflows.test.ts`) dans `backend/`, Node 24 ; rejouable tel
+  quel en local. Le type-check et l'e2e ne tournent que là : une spec mal typée rend ce run rouge (livraison bloquée) mais n'empêche pas
   l'image backend, dont le job de `build.yml` ne rejoue que `npm ci` + `npm test`. La
   suite ne reçoit ni secret ni variable d'environnement et doit rester verte sans
   réseau : un test qui a besoin d'`ANTHROPIC_API_KEY`, d'`APP_PIN`, d'Ollama ou de

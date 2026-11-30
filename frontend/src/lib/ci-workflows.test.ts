@@ -60,3 +60,16 @@ describe('L58 — build.yml : la suite Jest ne voit jamais le jeton GHCR', () =>
     expect(yml).toMatch(/^\s*timeout-minutes:\s*15\s*$/m);
   });
 });
+
+describe('L201 — backend-checks.yml joue la suite e2e du backend', () => {
+  it('npm run test:e2e est une étape, après npm test, dans backend/', () => {
+    const yml = code('backend-checks.yml');
+    const jest = yml.search(/^\s*run:\s*npm test\s*$/m);
+    const e2e = yml.search(/^\s*run:\s*npm run test:e2e\s*$/m);
+    expect(jest).toBeGreaterThan(-1);
+    expect(e2e).toBeGreaterThan(jest);
+    expect(yml).toMatch(/working-directory:\s*backend\s*$/m);
+    // Aucun secret fourni au job : l'e2e se suffit à lui-même.
+    expect(yml).not.toMatch(/secrets\./);
+  });
+});

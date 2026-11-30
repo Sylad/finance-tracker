@@ -10,7 +10,7 @@ name: Contrôles backend
 # Un test qui en aurait besoin doit être corrigé, pas alimenté par un secret ici.
 #
 # Rejouable à l'identique en local, depuis backend/ :
-#   npm ci --no-audit --no-fund && npm run typecheck && npm test
+#   npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run test:e2e
 #
 # Workflow séparé de build.yml : scripts/deploy.sh ne le lit pas. C'est
 # build.yml qui refuse de construire l'image backend sur une suite Jest rouge
@@ -55,3 +55,11 @@ jobs:
 
       - name: Tests Jest
         run: npm test
+
+      # L201 : la suite e2e (test/jest-e2e.json, test/*.e2e-spec.ts) n'est pas
+      # vue par `npm test` (testRegex `.spec.ts`, rootDir src/) ; le gabarit
+      # Nest y est resté rouge sans que la CI le voie. Elle monte l'appli comme
+      # main.ts, sans secret ni réseau : PIN de test, DATA_DIR jetable (mkdtemp)
+      # et clé Anthropic factice posés par la spec elle-même (~4 s).
+      - name: Tests e2e
+        run: npm run test:e2e
