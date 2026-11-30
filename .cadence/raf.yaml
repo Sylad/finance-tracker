@@ -2275,9 +2275,10 @@ lots:
     finished: 2026-11-30
   - id: L201
     title: "Lancer npm run test:e2e du backend dans la CI (backend-checks.yml ne lance que npm test) : le test du gabarit Nest est resté rouge sans que la CI le voie (relevé par le run L197, 30-11). Mesure : un e2e cassé fait échouer la CI"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-11-30
   - id: L202
     title: "Suites de la revue de L198 (30-11, tmp/lead/revue-L198.md) : un titulaire lu rejeté est remplacé en silence (seul un warn serveur) ; de vrais noms tombent sur la liste des mots d'adresse (« José Sá », « de la Place », « Quai ») ; un tiers qui partage un mot avec le titulaire passe (« JEAN MARTIN » face à « JEAN DUPONT ») ; un vrai changement de titulaire n'est jamais enregistré. Signaler à l'utilisateur un nom lu écarté et permettre de valider un changement de titulaire. Mesure : tests de ces quatre cas"
     status: todo
