@@ -2287,6 +2287,7 @@ lots:
     status: done
     estimate: 1
     visible: true
+    delivered: { date: 2026-11-30, sha: 403a1287a7b3336ed47f04b47ec9a8d1e5d30ff0 }
     created: 2026-11-30
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "conforme après correction (tmp/lead/revue-L202.md, re-revue sur 3beed1a) ; mineur reporté en L204 : JEAN PIERRE DUPONT ≠ JEAN-PIERRE DUPONT", commit: 3beed1a0ccf2013787e895302d2b6bdf45a5a0af }
