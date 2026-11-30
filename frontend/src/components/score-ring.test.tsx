@@ -46,3 +46,16 @@ describe('<ScoreRing /> petite taille (L21/t12)', () => {
     expect(screen.getByText('/ 100')).toHaveStyle({ fontSize: '14.4px' });
   });
 });
+
+// L199 (suite de la revue de L194) — `stat-label` applique `text-xs`, dont la hauteur de ligne est
+// relative à la police en Tailwind 4 (calc(1 / 0.75)) : avec la taille imposée en ligne (14,4 px
+// dans l'anneau de 180 px), la ligne passait de 16 à 19,2 px et le score remontait de 1,6 px.
+// La hauteur de ligne imposée à côté de la taille la ramène à celle de Tailwind 3 (1rem).
+describe('<ScoreRing /> « / 100 » — hauteur de ligne fixe (L194, L199)', () => {
+  it.each([96, 120, 180])('anneau de %i px : lineHeight 1rem à côté de la taille imposée', (size) => {
+    render(<ScoreRing score={75} size={size} />);
+    const label = screen.getByText('/ 100');
+    expect(label.style.lineHeight).toBe('1rem');
+    expect(label.style.fontSize).not.toBe('');
+  });
+});

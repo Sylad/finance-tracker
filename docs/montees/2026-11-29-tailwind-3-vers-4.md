@@ -63,6 +63,12 @@ l'autre ; la comparaison des boîtes, elle, est exacte. [mesure du 2026-11-29]
    voit qu'elle est surchargée.
 9. Le plugin `tailwindcss-animate` est retiré : aucune de ses classes n'était employée (seul `duration-500`, qui
    ne touchait que des transitions).
+10. `tailwind-merge` (L199, suite de la revue) : la 2.x, faite pour Tailwind 3, ne connaît pas les classes v4.
+   Elle lisait `bg-linear-to-*` comme une couleur de fond : `cn('bg-linear-to-r from-a', 'bg-b')` rendait
+   `from-a bg-b`, dégradé effacé sans erreur ; et `outline-hidden` ne cédait pas à `outline-none`. Montée en 3.7
+   (faite pour Tailwind 4) ; `src/lib/cn-tailwind4.test.ts` rouge en 2.6.2, vert en 3.7. Aucun des 97 appels
+   `cn()` du code ne change de résultat (comparaison v2 / v3, toutes branches activées). Les deux corrections de
+   mise en page (points 4 et 5) ont leur test : `recent-statements.test.tsx`, `score-ring.test.tsx`.
 
 ## Détection
 Masques de différence et comparaison des boîtes sur les 22 routes à 390 et 1440 px, contre la version 3 servie
