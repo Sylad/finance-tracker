@@ -7,12 +7,16 @@ import { usePreviousStatement } from './previous-statement';
 const calls: string[] = [];
 let statements: { id: string; month: number; year: number }[] = [];
 let listFails = false;
+let previousFails = false;
 vi.mock('./api', () => ({
   api: {
     get: async (path: string) => {
       calls.push(path);
       if (path === '/statements') { if (listFails) throw new Error('500'); return statements; }
-      if (path === '/statements/2026-04') return { id: '2026-04', month: 4, year: 2026, transactions: [] };
+      if (path === '/statements/2026-04') {
+        if (previousFails) throw new Error('500');
+        return { id: '2026-04', month: 4, year: 2026, transactions: [] };
+      }
       throw new Error('404');
     },
   },
@@ -26,7 +30,7 @@ function renderPrevious(id: string) {
 }
 
 describe('usePreviousStatement (L203)', () => {
-  afterEach(() => { calls.length = 0; statements = []; listFails = false; });
+  afterEach(() => { calls.length = 0; statements = []; listFails = false; previousFails = false; });
 
   it('mois précédent absent de la liste : aucune requête vers lui, statut « none » avec son mois', async () => {
     statements = [{ id: '2026-05', month: 5, year: 2026 }];
@@ -52,10 +56,20 @@ describe('usePreviousStatement (L203)', () => {
     expect(result.current).toMatchObject({ month: 12, year: 2025 });
   });
 
-  it('liste des relevés en échec : statut « error », aucune requête vers le mois précédent', async () => {
+  it('liste des relevés en échec : statut « list-error » (on ne sait pas si le mois existe), aucune requête vers lui', async () => {
     listFails = true;
     const { result } = renderPrevious('2026-05');
-    await waitFor(() => expect(result.current.status).toBe('error'));
+    await waitFor(() => expect(result.current.status).toBe('list-error'));
+    expect(result.current).toMatchObject({ month: 4, year: 2026 });
     expect(calls).toEqual(['/statements']);
+  });
+
+  it('mois précédent listé mais illisible : statut « unreadable »', async () => {
+    statements = [{ id: '2026-04', month: 4, year: 2026 }, { id: '2026-05', month: 5, year: 2026 }];
+    previousFails = true;
+    const { result } = renderPrevious('2026-05');
+    await waitFor(() => expect(result.current.status).toBe('unreadable'));
+    expect(result.current).toMatchObject({ month: 4, year: 2026 });
+    expect(calls).toContain('/statements/2026-04');
   });
 });

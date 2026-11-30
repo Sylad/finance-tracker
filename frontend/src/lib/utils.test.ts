@@ -4,6 +4,8 @@ import {
   formatEURCompact,
   formatMonth,
   formatMonthShort,
+  monthInSentence,
+  ofMonthInSentence,
   formatRatePercent,
   ratePercentInput,
   maskAccountNumber,
@@ -58,6 +60,19 @@ describe('formatMonth / formatMonthShort', () => {
     expect(formatMonth(1, 2026)).toBe('Janvier 2026');
     expect(formatMonth(8, 2026)).toBe('Août 2026');
     expect(formatMonth(12, 2026)).toBe('Décembre 2026');
+  });
+
+  // L203 : en milieu de phrase, le mois s'écrit en minuscule et « de » s'élide devant une voyelle.
+  it('milieu de phrase : minuscule, et « d’ » devant avril, août, octobre', () => {
+    expect(monthInSentence(4, 2026)).toBe('avril 2026');
+    expect(monthInSentence(12, 2025)).toBe('décembre 2025');
+    expect(ofMonthInSentence(4, 2026)).toBe('d’avril 2026');
+    expect(ofMonthInSentence(8, 2025)).toBe('d’août 2025');
+    expect(ofMonthInSentence(10, 2026)).toBe('d’octobre 2026');
+    expect(ofMonthInSentence(5, 2026)).toBe('de mai 2026');
+    expect(ofMonthInSentence(1, 2026)).toBe('de janvier 2026');
+    // formatMonth reste la forme des titres.
+    expect(formatMonth(4, 2026)).toBe('Avril 2026');
   });
 
   it('shortens names and uses 2-digit year', () => {

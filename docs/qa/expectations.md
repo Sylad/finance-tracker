@@ -54,8 +54,8 @@ may be empty when aucune anomalie (`/anomalies`)
 ## /history/<mois du plus ancien relevé>
 
 Ouvrir le relevé le plus ancien de `/history` (son mois précédent n'a pas de relevé), pas une URL en dur.
-shows: sous DÉBITS, « Pas de relevé en <mois précédent> : pas de comparaison possible. » ; aucune ligne de RÉPARTITION DES DÉPENSES marquée « nouveau » (L203)
-never: requête vers `/api/statements/<mois précédent>` ; erreur console « Failed to load resource » (L203)
+shows: sous DÉBITS, « Pas de relevé en <mois précédent, en minuscule> : importe-le pour comparer les débits. » en gris, « importe-le » étant un lien vers /upload ; aucune ligne de RÉPARTITION DES DÉPENSES marquée « nouveau » (L203)
+never: requête vers `/api/statements/<mois précédent>` ; erreur console « Failed to load resource » ; « illisible » ou « non chargée » sous DÉBITS (réservés aux échecs de lecture, en couleur d'avertissement, `role="status"`) (L203)
 api: /api/statements, /api/statements/<mois>, /api/statements/<mois>/anomalies
 
 ## /category-rules

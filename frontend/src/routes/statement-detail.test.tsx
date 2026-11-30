@@ -29,6 +29,8 @@ const previous = {
   transactions: [tx('4', -1000, 'housing', 'LOYER')],
 };
 let listed: string[] = ['2025-09'];
+let listFails = false;
+let previousFails = false;
 const statementCalls: string[] = [];
 
 vi.mock('@tanstack/react-router', () => ({
@@ -39,10 +41,11 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/queries', () => ({
   useStatement: (id?: string) => {
     if (id) statementCalls.push(id);
+    if (id === '2025-08' && previousFails) return { isLoading: false, isError: true, data: undefined };
     const data = id === '2025-09' ? current : id === '2025-08' && listed.includes(id) ? previous : undefined;
     return { isLoading: false, isError: false, data };
   },
-  useStatements: () => ({ isError: false, data: listed.map((id) => ({ id })) }),
+  useStatements: () => (listFails ? { isError: true, data: undefined } : { isError: false, data: listed.map((id) => ({ id })) }),
   useDeleteStatement: () => ({ mutateAsync: async () => {}, isPending: false }),
   useReanalyzeStatement: () => ({ mutateAsync: async () => {}, isPending: false, isError: false }),
 }));
@@ -202,12 +205,13 @@ describe('StatementDetailPage — titre d’onglet (L173, WCAG 2.4.2)', () => {
 });
 
 describe('StatementDetailPage — mois précédent (L203)', () => {
-  afterEach(() => { listed = ['2025-09']; statementCalls.length = 0; });
+  afterEach(() => { listed = ['2025-09']; listFails = false; previousFails = false; statementCalls.length = 0; });
+  const lineText = (text: string) => screen.getByText((_, el) => el?.tagName === 'DIV' && el.textContent === text);
 
   it('sans relevé le mois précédent : pas de requête vers lui, et l’écran dit qu’il n’y a pas de comparaison', async () => {
     await renderPage();
     expect(statementCalls).not.toContain('2025-08');
-    expect(screen.getByText('Pas de relevé en Août 2025 : pas de comparaison possible.')).toBeTruthy();
+    expect(lineText('Pas de relevé en août 2025 : importe-le pour comparer les débits.')).toBeTruthy();
     // Aucune catégorie ne se dit « nouveau » faute de point de comparaison.
     expect(screen.queryByText('nouveau')).toBeNull();
     expect(screen.queryByText(/vs Août 2025/)).toBeNull();
@@ -219,6 +223,25 @@ describe('StatementDetailPage — mois précédent (L203)', () => {
     expect(statementCalls).toContain('2025-08');
     expect(screen.getByText(/↑\+60% .*vs Août 2025/)).toBeTruthy();
     expect(screen.getByText('nouveau')).toBeTruthy();
-    expect(screen.queryByText(/pas de comparaison possible/)).toBeNull();
+    expect(screen.queryByText(/importe-le|illisible|non chargée/)).toBeNull();
+  });
+
+  it('liste des relevés en échec : la comparaison n’a pas pu être chargée, recharger (pas « illisible »)', async () => {
+    listFails = true;
+    await renderPage();
+    expect(statementCalls).not.toContain('2025-08');
+    const el = lineText('Comparaison avec août 2025 non chargée : la liste des relevés n’a pas pu être lue. Recharge la page.');
+    expect(el.getAttribute('role')).toBe('status');
+    expect(screen.queryByText(/illisible/)).toBeNull();
+    expect(screen.queryByText('nouveau')).toBeNull();
+  });
+
+  it('relevé du mois précédent listé mais illisible : le réimporter', async () => {
+    listed = ['2025-08', '2025-09'];
+    previousFails = true;
+    await renderPage();
+    const el = lineText('Relevé d’août 2025 illisible : réimporte-le pour comparer les débits.');
+    expect(el.getAttribute('role')).toBe('status');
+    expect(screen.queryByText('nouveau')).toBeNull();
   });
 });

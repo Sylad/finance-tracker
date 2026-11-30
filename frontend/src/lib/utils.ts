@@ -45,6 +45,17 @@ export function formatMonth(month: number, year: number): string {
   return `${names[month - 1]} ${year}`;
 }
 
+/** Mois en milieu de phrase : minuscule (« en avril 2026 ») ; formatMonth reste la forme des titres (L203). */
+export function monthInSentence(month: number, year: number): string {
+  return formatMonth(month, year).toLowerCase();
+}
+
+/** « de » + mois en milieu de phrase, élidé devant une voyelle : « d’avril 2026 », « de mai 2026 » (L203). */
+export function ofMonthInSentence(month: number, year: number): string {
+  const m = monthInSentence(month, year);
+  return /^[aeiouyéèêâàô]/.test(m) ? `d’${m}` : `de ${m}`;
+}
+
 export function formatMonthShort(month: number, year: number): string {
   const names = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
     'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
