@@ -2306,11 +2306,12 @@ lots:
     finished: 2026-11-30
   - id: L204
     title: "Suite de L202 : « JEAN PIERRE DUPONT » et « JEAN-PIERRE DUPONT » sont le même titulaire (sameHolder rend false : une banque qui omet le tiret déclenche « Titulaire à vérifier » à tort) — revue tmp/lead/revue-L202.md"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-30
     notes:
       - { date: 2026-11-30, text: "QA du 30-11 (L202) : l'encadré « Titulaire à vérifier » n'apparaît pas en démo, donc invérifiable en prod. Ajouter à la démo un relevé au titulaire à vérifier, et la ligne d'attentes « /history/<mois> shows: encadré Titulaire à vérifier quand le titulaire diffère » dans docs/qa/expectations.md" }
+    started: 2026-11-30
   - id: L205
     title: Article finance-tracker à rafraîchir
     status: todo
