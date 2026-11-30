@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transformSync } from 'esbuild';
+import { minifySync } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 import { buildPlan, checkPublicTitle, findLeaks, isDenied, isProcessLot, privateTexts, readNewsTitles, readPlan, renderPlan, scanDir } from './plan-data.mjs';
 
@@ -189,6 +189,8 @@ describe('textes privés et fuites (L50)', () => {
 
 // Revue L50 (fuite) : une note avec apostrophe, guillemet double et lettre accentuée est
 // écrite par esbuild en gabarit `…` avec un « " » brut et des \xHH — forme non cherchée.
+// Depuis Vite 8 (L195), le bundle est minifié par Oxc (`minifySync`, réexporté par vite) :
+// `bundled` rend la forme du minifieur réel ; la forme esbuild reste testée en dur.
 describe('fuites : guillemets, apostrophes et gabarits (revue L50)', () => {
   const QUOTED = 'Le client a dit "c\'est d\'accord" pour l\'étape n° 2';
   const SINGLE = 'Le client a répondu "oui" à l’étape n° 3 du dossier';
@@ -196,11 +198,16 @@ describe('fuites : guillemets, apostrophes et gabarits (revue L50)', () => {
   const r = { project: 'x', lots: [{ id: 'L1', title: 'A', public: 'A', status: 'todo', visible: true,
     notes: [{ text: QUOTED }, { text: SINGLE }, { text: TEMPLATE }] }] };
   const p = buildPlan(r);
-  const bundled = (s) => transformSync(`export const a=${JSON.stringify(s)};console.log(a)`, { minify: true }).code;
+  const bundled = (s) => minifySync('a.js', `export const a=${JSON.stringify(s)};console.log(a)`).code;
 
-  it('forme réelle d’esbuild (gabarit avec " brut et \\xHH) : trouvée', () => {
+  it('forme réelle d’Oxc, minifieur de Vite 8 (gabarit avec " brut, UTF-8 brut) : trouvée', () => {
     const code = bundled(QUOTED);
-    expect(code).toContain('`Le client a dit "c\'est d\'accord" pour l\'\\xE9tape n\\xB0 2`');
+    expect(code).toContain('`Le client a dit "c\'est d\'accord" pour l\'étape n° 2`');
+    expect(findLeaks(r, code, p)).toEqual([QUOTED]);
+  });
+
+  it('forme d’esbuild, minifieur de Vite 6 (gabarit avec " brut et \\xHH) : trouvée', () => {
+    const code = 'console.log(`Le client a dit "c\'est d\'accord" pour l\'\\xE9tape n\\xB0 2`)';
     expect(findLeaks(r, code, p)).toEqual([QUOTED]);
   });
 
@@ -214,7 +221,7 @@ describe('fuites : guillemets, apostrophes et gabarits (revue L50)', () => {
     expect(findLeaks(r, `'Le client a dit "c\\'est d\\'accord" pour l\\'étape n° 2'`, p)).toEqual([QUOTED]);
   });
 
-  it('gabarit avec accent grave et ${ échappés, \\xHH : trouvé ; forme esbuild réelle aussi', () => {
+  it('gabarit avec accent grave et ${ échappés, \\xHH : trouvé ; forme Oxc réelle aussi', () => {
     expect(findLeaks(r, '`Le code \\`npm run plan\\` et \\${x} : "c\'est" l\'\\xE9tape`', p)).toEqual([TEMPLATE]);
     expect(findLeaks(r, bundled(TEMPLATE), p)).toEqual([TEMPLATE]);
   });

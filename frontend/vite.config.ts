@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
@@ -19,28 +19,36 @@ export default defineConfig({
     // lue par scripts/test-nginx-cache.sh pour distinguer les actifs à empreinte
     // d'un fichier copié tel quel dans assets/ (plutôt que deviner par regex).
     manifest: true,
-    // Scope `modulepreload` hints so transitive lazy deps (recharts, route
-    // chunks) are not eagerly fetched on the HTML entry. Only the tanstack
-    // chunk (statically imported by the entry) is preloaded. Without this
-    // override, Vite preloads any chunk reachable from the entry's dynamic
-    // import map — which would defeat the recharts code-split.
+    // `modulepreload` hints on the HTML entry: only the chunks the entry
+    // imports statically (rolldown runtime, react-vendor, tanstack, shared
+    // utils), so the browser fetches them in parallel with the entry instead
+    // of discovering them after it. Under Vite 8 (L195) the HTML deps are
+    // exactly those static imports; recharts and route chunks are lazy and
+    // must never be preloaded here — the filter keeps that guarantee even if
+    // a future Vite widens the list (Vite 6 passed the dynamic import map).
     modulePreload: {
       polyfill: false,
       resolveDependencies: (_filename, deps, { hostType }) =>
-        hostType === 'html' ? deps.filter((d) => /tanstack-/.test(d)) : deps,
+        hostType === 'html' ? deps.filter((d) => !/recharts-/.test(d)) : deps,
     },
-    rollupOptions: {
+    // Vite 8 (L195) : le bundler est Rolldown. `rollupOptions` devient `rolldownOptions` et la forme
+    // objet de `manualChunks` n'existe plus : la découpe passe par `codeSplitting.groups` (un groupe
+    // capture les modules dont le chemin correspond, et leurs dépendances non prises par un groupe de
+    // priorité plus haute).
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          // React core stays in the critical path but is split out so it can
-          // be cached independently across deploys.
-          'react-vendor': ['react', 'react-dom'],
-          // TanStack Router/Query are large enough (and cacheable) to live in
-          // their own chunk.
-          tanstack: ['@tanstack/react-query', '@tanstack/react-router'],
-          // Recharts is only used on 4 routes (statement, forecast, yearly,
-          // savings). Splitting it out keeps the initial bundle lean.
-          recharts: ['recharts'],
+        codeSplitting: {
+          groups: [
+            // React core stays in the critical path but is split out so it can
+            // be cached independently across deploys.
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 3 },
+            // TanStack Router/Query are large enough (and cacheable) to live in
+            // their own chunk.
+            { name: 'tanstack', test: /node_modules[\\/]@tanstack[\\/]/, priority: 2 },
+            // Recharts is only used on a few routes (statement, forecast, yearly,
+            // savings, loans…). Splitting it out keeps the initial bundle lean.
+            { name: 'recharts', test: /node_modules[\\/]recharts[\\/]/, priority: 1 },
+          ],
         },
       },
     },
