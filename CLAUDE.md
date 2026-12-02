@@ -171,6 +171,7 @@ CORS_ORIGIN=http://localhost:4200
 ### Données réelles
 - ❌ **JAMAIS de vraies transactions** dans les fixtures, seeds, snapshots de tests, ou dataset démo. Le dataset démo (`/api/demo`) est synthétique : 6 statements recalés au chargement (L63 : les six mois qui précèdent le mois en cours, fixtures d'origine Oct 2025 → Mar 2026, `demo-date-shift.ts`), 5 crédits fictifs (aucun prêt immobilier : L73, un loyer de 1 200 € tient lieu de charge de logement, endettement ~30 % ; le crédit auto CETELEM porte un tableau d’amortissement fictif de 36 échéances, L175, vérifié par `demo-fixtures-amortization.spec.ts`), 2 épargnes fictives, 4 suggestions.
 - ❌ Ne pas commit le contenu de `data/finance/` ni de `uploads/`. C'est dans `.gitignore` et ça doit y rester.
+- 🔒 **Garde d'écriture** (L206) : `.claude/settings.json` du dépôt pose un hook PreToolUse (Edit|Write|NotebookEdit) qui joue `scripts/garde-donnees.mjs` : code 2 pour tout chemin sous `data/` ou `data-local/` du dépôt — relatif, absolu, avec `../`, par lien symbolique, et le `data/` du dépôt principal depuis un worktree. Un `data/` de sous-dossier (fixtures de test) reste permis. Test : `frontend/scripts/garde-donnees.test.mjs` (Vitest). Le hook ne garde pas Bash : une redirection shell vers `data/` reste à proscrire à la main.
 
 ### PIN guard
 - ✅ Tout nouvel endpoint **write** (POST/PUT/PATCH/DELETE) doit passer par `PinGuard`. Le guard est global au module racine via `APP_GUARD` ; vérifier que l'endpoint n'est pas dans la whitelist (`/health`, `/events`).
