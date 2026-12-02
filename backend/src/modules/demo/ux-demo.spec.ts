@@ -10,7 +10,7 @@ import { APP_OPTIONS, configureApp } from '../../app-setup';
 
 /**
  * L60 : démo locale isolée pour la revue UX automatique (`local/ux-demo.sh`,
- * branchée sur `orchestrate.ux` de cadence.yaml). Elle tourne sur la machine
+ * branchée jusqu'à cadence 3.0.0 sur `orchestrate.ux` de cadence.yaml). Elle tourne sur la machine
  * qui porte les VRAIES données (`data-local/`) : la garantie à prouver est
  * qu'aucun fichier de `data-local/` (ni de `data/`) n'est ouvert, ni par la
  * configuration du lanceur, ni par le backend qu'il démarre.
@@ -55,9 +55,9 @@ describe('démo locale isolée (L60) — environnement du lanceur', () => {
     const taken = ['3000', '4200', '3002', '5174', '5173', '3010', '4201', '4202', '4204'];
     expect(taken).not.toContain(env.PORT);
     expect(taken).not.toContain(env.FRONT_PORT);
-    // Le port annoncé à cadence est bien celui du frontend de la démo.
+    // cadence 3.0.0 a retiré orchestrate.ux (clé de vague) : plus d'URL de démo annoncée dans cadence.yaml ;
+    // on garde la garde qu'aucun port d'une autre instance n'y apparaît.
     const cadence = fs.readFileSync(path.join(REPO, 'cadence.yaml'), 'utf-8');
-    expect(cadence).toContain(`url: http://localhost:${env.FRONT_PORT}`);
     expect(cadence).not.toMatch(/localhost:(5174|3002)/);
   });
 
