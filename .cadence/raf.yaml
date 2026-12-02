@@ -2329,9 +2329,10 @@ lots:
     finished: 2026-11-30
   - id: L206
     title: "Garde contre l'écriture d'un agent dans data/ (vraies données financières, ignorées par git donc sans filet) : hook PreToolUse Edit|Write du dépôt qui refuse data/** et data-local/**, avec un test qui le prouve (idée du banc claude-code-setup, 02-12)"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-02
+    started: 2026-12-02
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
