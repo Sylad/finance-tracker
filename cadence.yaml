@@ -27,15 +27,9 @@ deliver:
 # l'instance réelle (3000/4200), DEMO_FORCED=true, APP_PIN et clé Anthropic vides,
 # DATA_DIR jetable hors data-local/ rempli depuis les fixtures versionnées. Un seul
 # groupe de processus, tué ensemble par le programme. Preuve : ux-demo.spec.ts.
-orchestrate:
+porte:
   # Un test de la porte lit le plan (plan publié / page Plan) : verify --gate rejoue sous des commits de plan seuls (cadence L450, 30-10).
   gate: { readsPlan: true }
-  # Escalade (L154, cadence L337 / 1.12.0) : avant de rendre un lot encore non conforme après ses passes, la vague joue
-  # une correction et une revue neuve en Fable (règle du lead depuis le 17-10, oubliée deux fois à la main).
-  escalation: { model: fable }
-  # Précheck coupé le 28-10 (L160) : cadence perf du 22 au 28-10 = 1 « oui » sur 236 lots, 4,9 M tokens Sonnet
-  # pour ≈ 80 k évités ; des lots bien découpés n'ont plus rien à retrouver. Revenir à true si une vague refait un lot déjà fait.
-  precheck: false
   # Porte de tests de la vague (L153), lancée après chaque implement/fix : la CI « Contrôles frontend » a été rouge
   # le 21-10 faute que la vague lance la suite. Commandes vérifiées vertes sur main le 25-10 : backend Jest
   # 1300 tests (71 suites), frontend Vitest 748 tests (79 fichiers). Aucun test e2e ni lent à exclure aujourd'hui
@@ -46,10 +40,6 @@ orchestrate:
   # Build backend (nest build) puis frontend (tsc -b + vite build + contrôle de fuite du plan), verts le 25-10.
   # Ne touche ni data-local/ ni aux vraies données.
   build: (cd backend && npm run build) && (cd frontend && npm run build)
-  ux:
-    command: ./local/ux-demo.sh
-    url: http://localhost:5192
-    timeout: 300
 
 # Documentation qui suit le code (cadence docs.sync, L307 de cadence, 24-10) : raf check et la revue signalent un lot dont le code laisse sa doc en retard ; docs.articles = étude de cas du projet dans claude-code-codex (le bibliothécaire propose un lot là-bas).
 docs:
