@@ -2337,10 +2337,12 @@ lots:
     finished: 2026-12-02
   - id: L207
     title: "Passe qualité de décembre 2026 (D-31 du registre parent) : lancer cadence analyse, prendre les 2 ou 3 fichiers qui portent le plus de messages (complexité, doublons, code mort, longueur, bonnes pratiques), les nettoyer sans changer le comportement (tests verts avant et après), puis abaisser la base du cliquet (cadence analyse --ecrire) pour figer le gain. Mesure : le total du projet dans qualite/releve.csv baisse en S50 par rapport à S49, aucune règle ne remonte"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-04
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme (tmp/lead/ft-L207-claude.md) : 3 fichiers comparés ligne à ligne, bornes/arrondis/tri/await/écritures/this identiques, prompt d'expenses identique, 246 tests ciblés verts, tsc 0. Mineur : expenses.service.ts:169 un montant NaN/undefined ne compte plus comme débit (avant : total NaN). Base abaissée.", commit: e3e870d18039b95fdf7c7a61af34327ed9ed9545 }
+    finished: 2026-12-04
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
