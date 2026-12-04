@@ -2335,6 +2335,11 @@ lots:
     started: 2026-12-02
     review: { date: 2026-12-02, verdict: "conforme (lead, lecture du script et du réglage) : chemins relatifs, ../, liens symboliques et worktree couverts, JSON illisible refusé ; test garde-donnees.test.mjs ; limite écrite au CLAUDE.md : Bash non couvert", commit: 7750f3de9e13507eab584260cb38c41dd64250d7 }
     finished: 2026-12-02
+  - id: L207
+    title: "Passe qualité de décembre 2026 (D-31 du registre parent) : lancer cadence analyse, prendre les 2 ou 3 fichiers qui portent le plus de messages (complexité, doublons, code mort, longueur, bonnes pratiques), les nettoyer sans changer le comportement (tests verts avant et après), puis abaisser la base du cliquet (cadence analyse --ecrire) pour figer le gain. Mesure : le total du projet dans qualite/releve.csv baisse en S50 par rapport à S49, aucune règle ne remonte"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-04
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
