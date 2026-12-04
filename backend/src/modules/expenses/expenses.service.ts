@@ -5,7 +5,6 @@ import { LoansService } from '../loans/loans.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { SavingsService } from '../savings/savings.service';
 import { CandidateClusteringService } from '../credit-detection/candidate-clustering.service';
-import { MonthlyStatement } from '../../models/monthly-statement.model';
 import { Transaction } from '../../models/transaction.model';
 import { pairNeutralTransactions } from '../../common/neutral-pairs';
 import { monthKey } from '../../common/month-key';
@@ -64,6 +63,65 @@ const CHUNK_SIZE = 8;
 
 const KIND_VALUES = ['abonnement', 'achat_ponctuel', 'autre'] as const;
 
+type Verdict = { kind: CutSuggestion['kind']; cuttable: boolean; advice: string };
+type ClusterForLlm = {
+  key: string;
+  occurrences: Array<{ date: string; amount: number; description: string }>;
+  monthsSeen: number;
+  monthlyEstimate: number;
+};
+type EnrichedCluster = ClusterForLlm & { label: string; lastSeenDate: string };
+
+const toExpenseTx = (t: Transaction): ExpenseTx => ({
+  id: t.id, date: t.date, description: t.description, amount: t.amount,
+});
+const byAmountAsc = (a: ExpenseTx, b: ExpenseTx) => a.amount - b.amount;
+
+/** Ids de transactions portés par des occurrences / mouvements (transactionId renseigné). */
+const txIdsOf = (items: Array<ReadonlyArray<{ transactionId?: string | null }>>): Set<string> =>
+  new Set(items.flat().flatMap((o) => (o.transactionId ? [o.transactionId] : [])));
+
+/** Une ligne de série pour le prompt : 6 dernières occurrences, libellés tronqués à 50 caractères. */
+function clusterPromptLine(c: ClusterForLlm): string {
+  const occ = c.occurrences
+    .slice(-6)
+    .map((o) => `${o.date} ${o.amount.toFixed(2)}€ "${o.description.slice(0, 50)}"`)
+    .join(' ; ');
+  return `- key="${c.key}" | vu sur ${c.monthsSeen} mois | ~${c.monthlyEstimate}€/mois | ${occ}`;
+}
+
+/**
+ * Verdict d'un item de la réponse ; null si sa clé n'est pas une série
+ * demandée. Garde déterministe : abonnement exige ≥2 mois distincts, quoi
+ * qu'en dise le LLM.
+ */
+function parseVerdict(raw: unknown, monthsByKey: Map<string, number>): [string, Verdict] | null {
+  const r = raw as Record<string, unknown>;
+  const key = typeof r.key === 'string' ? r.key : null;
+  if (!key || !monthsByKey.has(key)) return null;
+  let kind = (KIND_VALUES as readonly string[]).includes(r.kind as string)
+    ? (r.kind as CutSuggestion['kind'])
+    : 'autre';
+  if (kind === 'abonnement' && (monthsByKey.get(key) ?? 0) < 2) kind = 'achat_ponctuel';
+  const advice = typeof r.advice === 'string' && r.advice.trim() ? r.advice.trim() : 'À examiner.';
+  return [key, { kind, cuttable: r.cuttable === true, advice }];
+}
+
+function toCutSuggestion(c: EnrichedCluster, verdict: Verdict | undefined): CutSuggestion {
+  return {
+    key: c.key,
+    label: c.label,
+    kind: verdict?.kind ?? 'autre',
+    cuttable: verdict?.cuttable ?? false,
+    monthlyEstimate: c.monthlyEstimate,
+    monthsSeen: c.monthsSeen,
+    occurrences: c.occurrences.length,
+    lastSeenDate: c.lastSeenDate,
+    advice: verdict?.advice ?? 'Classification indisponible — à trier manuellement.',
+    sampleAmounts: c.occurrences.slice(-3).map((o) => Math.round(Math.abs(o.amount) * 100) / 100),
+  };
+}
+
 @Injectable()
 export class ExpensesService {
   private readonly logger = new Logger(ExpensesService.name);
@@ -99,53 +157,38 @@ export class ExpensesService {
       loanPatterns,
     );
 
-    const mk = (t: Transaction): ExpenseTx => ({
-      id: t.id, date: t.date, description: t.description, amount: t.amount,
+    const special = new Map<string, ExpenseTx[]>();
+    const bucketOf = (id: string): keyof ExpensesBreakdown['buckets'] | null => {
+      if (loanTxIds.has(id)) return 'credits';
+      if (subTxIds.has(id)) return 'subscriptions';
+      if (savingsTxIds.has(id)) return 'savings';
+      return neutralTxIds.has(id) ? 'neutral' : null;
+    };
+    const byCategory = new Map<string, ExpenseTx[]>();
+    const debits = statement.transactions.filter((t) => t.amount < 0);
+    for (const t of debits) {
+      const bucket = bucketOf(t.id);
+      const [map, key] = bucket ? [special, bucket] : [byCategory, t.category];
+      map.set(key, [...(map.get(key) ?? []), toExpenseTx(t)]);
+    }
+    // Total accumulé dans l'ordre des transactions (même arrondi qu'avant), puis tri par montant.
+    const summarize = (txs: ExpenseTx[] = []) => ({
+      total: round2(txs.reduce((sum, t) => sum + -t.amount, 0)),
+      transactions: txs.sort(byAmountAsc),
     });
     const buckets: ExpensesBreakdown['buckets'] = {
-      credits: { total: 0, transactions: [] },
-      subscriptions: { total: 0, transactions: [] },
-      savings: { total: 0, transactions: [] },
-      neutral: { total: 0, transactions: [] },
+      credits: summarize(special.get('credits')),
+      subscriptions: summarize(special.get('subscriptions')),
+      savings: summarize(special.get('savings')),
+      neutral: summarize(special.get('neutral')),
     };
-    const byCategory = new Map<string, { total: number; transactions: ExpenseTx[] }>();
-    let totalDebits = 0;
-
-    for (const t of statement.transactions) {
-      if (t.amount >= 0) continue;
-      totalDebits += -t.amount;
-      const bucket = loanTxIds.has(t.id)
-        ? buckets.credits
-        : subTxIds.has(t.id)
-          ? buckets.subscriptions
-          : savingsTxIds.has(t.id)
-            ? buckets.savings
-            : neutralTxIds.has(t.id)
-              ? buckets.neutral
-              : null;
-      if (bucket) {
-        bucket.total += -t.amount;
-        bucket.transactions.push(mk(t));
-        continue;
-      }
-      const entry = byCategory.get(t.category) ?? { total: 0, transactions: [] };
-      entry.total += -t.amount;
-      entry.transactions.push(mk(t));
-      byCategory.set(t.category, entry);
-    }
-
-    for (const b of Object.values(buckets)) {
-      b.total = round2(b.total);
-      b.transactions.sort((a, b2) => a.amount - b2.amount);
-    }
     const categories = [...byCategory.entries()]
-      .map(([category, v]) => ({
-        category,
-        total: round2(v.total),
-        count: v.transactions.length,
-        transactions: v.transactions.sort((a, b2) => a.amount - b2.amount),
-      }))
+      .map(([category, txs]) => {
+        const { total, transactions } = summarize(txs);
+        return { category, total, count: transactions.length, transactions };
+      })
       .sort((a, b2) => b2.total - a.total);
+    const totalDebits = debits.reduce((sum, t) => sum + -t.amount, 0);
 
     return { monthId: statement.id, totalDebits: round2(totalDebits), buckets, categories };
   }
@@ -171,7 +214,7 @@ export class ExpensesService {
     // minOccurrences=1 : un achat ponctuel important est aussi une coupe possible.
     const clusters = this.clustering.buildClusters(statements, excluded, 1);
     const monthsCount = statements.length;
-    const enriched = clusters
+    const enriched: EnrichedCluster[] = clusters
       .map((c) => {
         const total = c.occurrences.reduce((s, o) => s + Math.abs(o.amount), 0);
         const months = new Set(c.occurrences.map((o) => monthKey(o.date)));
@@ -194,39 +237,7 @@ export class ExpensesService {
       this.logger.log(`proposeCuts: ${skippedClusters} clusters sous le cap de ${MAX_CLUSTERS} non analysés`);
     }
 
-    const errors: string[] = [];
-    const suggestions: CutSuggestion[] = [];
-    let anySuccess = false;
-    for (let i = 0; i < kept.length; i += CHUNK_SIZE) {
-      const chunk = kept.slice(i, i + CHUNK_SIZE);
-      try {
-        const classified = await this.classifyChunk(chunk);
-        anySuccess = true;
-        for (const c of chunk) {
-          const verdict = classified.get(c.key);
-          suggestions.push({
-            key: c.key,
-            label: c.label,
-            kind: verdict?.kind ?? 'autre',
-            cuttable: verdict?.cuttable ?? false,
-            monthlyEstimate: c.monthlyEstimate,
-            monthsSeen: c.monthsSeen,
-            occurrences: c.occurrences.length,
-            lastSeenDate: c.lastSeenDate,
-            advice: verdict?.advice ?? 'Classification indisponible — à trier manuellement.',
-            sampleAmounts: c.occurrences.slice(-3).map((o) => Math.round(Math.abs(o.amount) * 100) / 100),
-          });
-        }
-      } catch (e) {
-        errors.push(`clusters ${i + 1}-${i + chunk.length}: ${(e as Error).message}`);
-        this.logger.warn(`proposeCuts chunk failed: ${(e as Error).message}`);
-      }
-    }
-
-    if (!anySuccess && kept.length > 0) {
-      throw new BadGatewayException(`Ollama indisponible : ${errors[0] ?? 'aucune réponse'}`);
-    }
-
+    const { suggestions, errors } = await this.classifyInChunks(kept);
     suggestions.sort((a, b) => b.monthlyEstimate - a.monthlyEstimate);
     return {
       suggestions,
@@ -237,19 +248,35 @@ export class ExpensesService {
     };
   }
 
-  private async classifyChunk(
-    clusters: Array<{ key: string; occurrences: Array<{ date: string; amount: number; description: string }>; monthsSeen: number; monthlyEstimate: number }>,
-  ): Promise<Map<string, { kind: CutSuggestion['kind']; cuttable: boolean; advice: string }>> {
+  /**
+   * Classe les séries par paquets de CHUNK_SIZE ; un paquet en échec est noté
+   * dans `errors`. Aucun paquet réussi (et au moins une série) → 502.
+   */
+  private async classifyInChunks(kept: EnrichedCluster[]): Promise<{ suggestions: CutSuggestion[]; errors: string[] }> {
+    const errors: string[] = [];
+    const suggestions: CutSuggestion[] = [];
+    let anySuccess = false;
+    for (let i = 0; i < kept.length; i += CHUNK_SIZE) {
+      const chunk = kept.slice(i, i + CHUNK_SIZE);
+      try {
+        const classified = await this.classifyChunk(chunk);
+        anySuccess = true;
+        suggestions.push(...chunk.map((c) => toCutSuggestion(c, classified.get(c.key))));
+      } catch (e) {
+        errors.push(`clusters ${i + 1}-${i + chunk.length}: ${(e as Error).message}`);
+        this.logger.warn(`proposeCuts chunk failed: ${(e as Error).message}`);
+      }
+    }
+    if (!anySuccess && kept.length > 0) {
+      throw new BadGatewayException(`Ollama indisponible : ${errors[0] ?? 'aucune réponse'}`);
+    }
+    return { suggestions, errors };
+  }
+
+  private async classifyChunk(clusters: ClusterForLlm[]): Promise<Map<string, Verdict>> {
     const baseUrl = this.config.get<string>('ollamaAdviceBaseUrl') ?? 'http://localhost:11434';
     const model = this.config.get<string>('ollamaDetectionModel') ?? 'qwen3:32b';
-
-    const lines = clusters.map((c) => {
-      const occ = c.occurrences
-        .slice(-6)
-        .map((o) => `${o.date} ${o.amount.toFixed(2)}€ "${o.description.slice(0, 50)}"`)
-        .join(' ; ');
-      return `- key="${c.key}" | vu sur ${c.monthsSeen} mois | ~${c.monthlyEstimate}€/mois | ${occ}`;
-    });
+    const lines = clusters.map(clusterPromptLine);
 
     const prompt =
       "Tu es un conseiller budgétaire français. On te donne des séries de DÉBITS bancaires regroupés par contrepartie " +
@@ -279,26 +306,10 @@ export class ExpensesService {
       throw new Error('Réponse Ollama invalide: JSON illisible');
     }
 
-    const out = new Map<string, { kind: CutSuggestion['kind']; cuttable: boolean; advice: string }>();
     const items = (parsed as { items?: unknown[] })?.items;
     if (!Array.isArray(items)) throw new Error('Réponse Ollama invalide: items manquant');
     const monthsByKey = new Map(clusters.map((c) => [c.key, c.monthsSeen]));
-    for (const raw of items) {
-      const r = raw as Record<string, unknown>;
-      const key = typeof r.key === 'string' ? r.key : null;
-      if (!key || !monthsByKey.has(key)) continue;
-      let kind = (KIND_VALUES as readonly string[]).includes(r.kind as string)
-        ? (r.kind as CutSuggestion['kind'])
-        : 'autre';
-      // Garde déterministe : abonnement exige ≥2 mois distincts, quoi qu'en dise le LLM.
-      if (kind === 'abonnement' && (monthsByKey.get(key) ?? 0) < 2) kind = 'achat_ponctuel';
-      out.set(key, {
-        kind,
-        cuttable: r.cuttable === true,
-        advice: typeof r.advice === 'string' && r.advice.trim() ? r.advice.trim() : 'À examiner.',
-      });
-    }
-    return out;
+    return new Map(items.map((raw) => parseVerdict(raw, monthsByKey)).filter((v): v is [string, Verdict] => v !== null));
   }
 
   // ------------------------------------------------------------------ helpers
@@ -311,12 +322,9 @@ export class ExpensesService {
       this.subscriptions.getAll(),
       this.savings.getAll(),
     ]);
-    const loanTxIds = new Set<string>();
-    for (const l of loans) for (const o of l.occurrencesDetected) if (o.transactionId) loanTxIds.add(o.transactionId);
-    const subTxIds = new Set<string>();
-    for (const s of subs) for (const o of s.occurrencesDetected) if (o.transactionId) subTxIds.add(o.transactionId);
-    const savingsTxIds = new Set<string>();
-    for (const a of savings) for (const m of a.movements) if (m.transactionId) savingsTxIds.add(m.transactionId);
+    const loanTxIds = txIdsOf(loans.map((l) => l.occurrencesDetected));
+    const subTxIds = txIdsOf(subs.map((s) => s.occurrencesDetected));
+    const savingsTxIds = txIdsOf(savings.map((a) => a.movements));
     const loanPatterns = loans.filter((l) => l.isActive && l.matchPattern).map((l) => l.matchPattern);
     return { loanTxIds, subTxIds, savingsTxIds, loanPatterns };
   }

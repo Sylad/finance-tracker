@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SavingsService } from '../savings/savings.service';
-import { LoansService, type OccurrenceInput } from '../loans/loans.service';
+import { LoansService } from '../loans/loans.service';
 import { LoanSuggestionsService } from '../loan-suggestions/loan-suggestions.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { StorageService } from '../storage/storage.service';
@@ -23,29 +23,17 @@ import { foldAccents } from '../../common/text';
 import { monthKey } from '../../common/month-key';
 import { normalizeAccountNumber } from '../../common/account-number';
 import { formatDecimalFr } from '../../common/money';
+import {
+  allocatedTxIds,
+  isEarlyRepayment,
+  matchInstallmentPayments,
+  normalizeIdentifier,
+  pickStandardLoanTxs,
+  pickSubscriptionTxs,
+} from './auto-sync-matching.helper';
 
-/** Identifiant de contrat/RUM comparable : minuscules, sans espaces, points ni tirets. */
-export function normalizeIdentifier(s: string): string {
-  return s.toLowerCase().replace(/[\s.-]/g, '');
-}
-
-/** Plancher absolu d'un remboursement anticipé (en plus de 3 × mensualité). */
-export const EARLY_REPAYMENT_MIN_AMOUNT = 1000;
-
-/**
- * Remboursement anticipé = virement SORTANT vers le créancier dont le
- * montant dépasse largement la mensualité. Un prélèvement, même gros, reste
- * une échéance (régularisation, dernière mensualité majorée…).
- */
-export function isEarlyRepayment(
-  t: { description: string; amount: number },
-  monthlyPayment: number | undefined,
-): boolean {
-  if (t.amount >= 0) return false;
-  if (!/virement/i.test(t.description)) return false;
-  const threshold = Math.max(3 * (monthlyPayment ?? 0), EARLY_REPAYMENT_MIN_AMOUNT);
-  return Math.abs(t.amount) >= threshold;
-}
+type PendingSuggestion = Awaited<ReturnType<LoanSuggestionsService['getPending']>>[number];
+type SuggWithCreditor = PendingSuggestion & { creditor: string };
 
 @Injectable()
 export class AutoSyncService {
@@ -107,51 +95,13 @@ export class AutoSyncService {
   private async syncSubscriptions(statement: MonthlyStatement): Promise<void> {
     const subs = await this.subscriptions.getAll();
     if (subs.length === 0) return;
-
     // Cross-sub dedup : tx déjà attribuées à un autre sub dans ce statement
-    const usedTxIds = new Set<string>();
-    for (const s of subs) {
-      for (const occ of s.occurrencesDetected) {
-        if (occ.statementId === statement.id && occ.transactionId) usedTxIds.add(occ.transactionId);
-      }
-    }
-
+    const usedTxIds = allocatedTxIds(subs, statement.id);
     for (const sub of subs) {
-      if (!sub.isActive) continue;
-      if (!sub.matchPattern) continue;
-      let regex: RegExp | null = null;
-      try {
-        regex = new RegExp(sub.matchPattern, 'i');
-      } catch {
-        this.logger.warn(`Invalid regex on subscription ${sub.id}: ${sub.matchPattern}`);
-        continue;
-      }
-      const monthsAlreadySeen = new Set(
-        sub.occurrencesDetected.map((o) => monthKey(o.date)),
-      );
-      const candidates = statement.transactions.filter((t) => {
-        if (t.amount >= 0) return false;
-        if (usedTxIds.has(t.id)) return false;
-        if (!regex!.test(t.description)) return false;
-        return true;
-      });
-      // Invariant 1 retrait/mois max : 1 tx par mois calendaire pour ce sub.
-      // Si plusieurs candidats dans le même mois, prends celle dont le montant
-      // est le plus proche du sub.monthlyAmount.
-      const candidatesByMonth = new Map<string, typeof candidates>();
-      for (const t of candidates) {
-        const m = monthKey(t.date);
-        if (monthsAlreadySeen.has(m)) continue;
-        const list = candidatesByMonth.get(m) ?? [];
-        list.push(t);
-        candidatesByMonth.set(m, list);
-      }
-      for (const [, list] of candidatesByMonth) {
-        const best = list.reduce((b, t) => {
-          const dB = Math.abs(Math.abs(b.amount) - sub.monthlyAmount);
-          const dT = Math.abs(Math.abs(t.amount) - sub.monthlyAmount);
-          return dT < dB ? t : b;
-        });
+      if (!sub.isActive || !sub.matchPattern) continue;
+      const regex = this.compilePattern(sub.matchPattern, `subscription ${sub.id}`);
+      if (!regex) continue;
+      for (const best of pickSubscriptionTxs(sub, regex, statement.transactions, usedTxIds)) {
         await this.subscriptions.addOccurrence(sub.id, {
           statementId: statement.id,
           date: best.date,
@@ -162,6 +112,16 @@ export class AutoSyncService {
         });
         usedTxIds.add(best.id);
       }
+    }
+  }
+
+  /** Motif compilé (insensible à la casse) ; null + avertissement s'il est invalide. */
+  private compilePattern(pattern: string, owner: string): RegExp | null {
+    try {
+      return new RegExp(pattern, 'i');
+    } catch {
+      this.logger.warn(`Invalid regex on ${owner}: ${pattern}`);
+      return null;
     }
   }
 
@@ -276,94 +236,71 @@ export class AutoSyncService {
     opts: { replay?: boolean; estimateInterestFor?: string; estimateInterestForAll?: boolean } = {},
   ): Promise<void> {
     const accounts = await this.savings.getAll();
-    const externalBalances = statement.externalAccountBalances ?? [];
-
     const replay = opts.replay ?? false;
     for (const acc of accounts) {
-      let handled = false;
-      const estimateInterest = () =>
-        this.maybeAddInterest(acc, statement, replay && !opts.estimateInterestForAll && acc.id !== opts.estimateInterestFor, replay);
-
-      // Priority 1: bank-extract recalibration (if account has an accountNumber)
-      if (acc.accountNumber) {
-        const normAcc = normalizeAccountNumber(acc.accountNumber);
-        const match = externalBalances.find(
-          (eb) => normalizeAccountNumber(eb.accountNumber) === normAcc,
-        );
-        if (match) {
-          // Idempotence: skip if a bank-extract movement for this statement already exists
-          const alreadyDone = acc.movements.some(
-            (m) => m.source === 'bank-extract' && m.statementId === statement.id,
-          );
-          // Un relevé plus ANCIEN qu'un recalibrage déjà appliqué ne doit jamais
-          // écraser le solde (import dans le désordre → le solde serait rembobiné
-          // vers une valeur périmée). Les statementId "YYYY-MM" se comparent
-          // lexicographiquement.
-          const newerRecalExists = acc.movements.some(
-            (m) => m.source === 'bank-extract' && m.statementId != null && m.statementId > statement.id,
-          );
-          if (!alreadyDone && !newerRecalExists) {
-            const delta = Math.round((match.balance - acc.currentBalance) * 100) / 100;
-            await this.savings.addMovement(acc.id, {
-              date: match.asOfDate ?? `${statement.year}-${String(statement.month).padStart(2, '0')}-01`,
-              amount: delta,
-              source: 'bank-extract',
-              statementId: statement.id,
-              transactionId: null,
-              note: 'Solde recalibré depuis le relevé',
-            });
-          }
-          // Pas d'intérêts estimés ici : le solde officiel du relevé inclut
-          // déjà les intérêts crédités par la banque (sinon double comptage).
-          handled = true;
-        }
-      }
-
-      if (handled) continue;
-
-      // Priority 2: match by targetAccountNumber on transactions
-      if (acc.accountNumber) {
-        const normAcc = normalizeAccountNumber(acc.accountNumber);
-        const txMatches = statement.transactions.filter(
-          (t) => t.targetAccountNumber && normalizeAccountNumber(t.targetAccountNumber) === normAcc,
-        );
-        if (txMatches.length > 0) {
-          for (const t of txMatches) {
-            const epargneAmount = -t.amount;
-            await this.safeAddMovement(acc, t, epargneAmount, statement.id);
-          }
-          await estimateInterest();
-          handled = true;
-        }
-      }
-
-      if (handled) continue;
-
-      // Priority 3: regex fallback
-      if (!acc.matchPattern) {
-        await estimateInterest();
-        continue;
-      }
-      let regex: RegExp;
-      try {
-        regex = new RegExp(acc.matchPattern, 'i');
-      } catch (e) {
-        this.logger.warn(`Invalid regex on savings ${acc.id}: ${acc.matchPattern}`);
-        await estimateInterest();
-        continue;
-      }
-      // Un mouvement daté avant le solde initial est déjà compris dans ce
-      // solde (compte ouvert après coup, re-scan) → ignoré.
-      const matches = statement.transactions.filter(
-        (t) => regex.test(t.description) && (!acc.initialBalanceDate || t.date >= acc.initialBalanceDate),
-      );
-      for (const t of matches) {
-        // Convention : un débit côté courant (amount<0) = dépôt sur compte épargne (+).
-        const epargneAmount = -t.amount;
-        await this.safeAddMovement(acc, t, epargneAmount, statement.id);
-      }
-      await estimateInterest();
+      // Priority 1: bank-extract recalibration (if account has an accountNumber).
+      // Pas d'intérêts estimés ici : le solde officiel du relevé inclut déjà
+      // les intérêts crédités par la banque (sinon double comptage).
+      if (await this.recalibrateFromExtract(acc, statement)) continue;
+      // Priority 2: match by targetAccountNumber on transactions ; Priority 3: regex fallback
+      await this.addDetectedMovements(acc, statement);
+      await this.maybeAddInterest(acc, statement, replay && !opts.estimateInterestForAll && acc.id !== opts.estimateInterestFor, replay);
     }
+  }
+
+  /** Recalibre le solde sur le relevé bancaire quand il cite ce compte ; false si le relevé ne le cite pas. */
+  private async recalibrateFromExtract(acc: SavingsAccount, statement: MonthlyStatement): Promise<boolean> {
+    if (!acc.accountNumber) return false;
+    const normAcc = normalizeAccountNumber(acc.accountNumber);
+    const match = (statement.externalAccountBalances ?? []).find(
+      (eb) => normalizeAccountNumber(eb.accountNumber) === normAcc,
+    );
+    if (!match) return false;
+    // Idempotence: skip if a bank-extract movement for this statement already exists.
+    // Un relevé plus ANCIEN qu'un recalibrage déjà appliqué ne doit jamais
+    // écraser le solde (import dans le désordre → le solde serait rembobiné
+    // vers une valeur périmée). Les statementId "YYYY-MM" se comparent
+    // lexicographiquement.
+    const blocked = acc.movements.some(
+      (m) => m.source === 'bank-extract' && (m.statementId === statement.id || (m.statementId != null && m.statementId > statement.id)),
+    );
+    if (!blocked) {
+      await this.savings.addMovement(acc.id, {
+        date: match.asOfDate ?? `${statement.year}-${String(statement.month).padStart(2, '0')}-01`,
+        amount: Math.round((match.balance - acc.currentBalance) * 100) / 100,
+        source: 'bank-extract',
+        statementId: statement.id,
+        transactionId: null,
+        note: 'Solde recalibré depuis le relevé',
+      });
+    }
+    return true;
+  }
+
+  /**
+   * Mouvements détectés dans les transactions : par compte destinataire si le
+   * relevé en cite (priorité 2), sinon par motif (priorité 3). Convention : un
+   * débit côté courant (amount<0) = dépôt sur compte épargne (+).
+   */
+  private async addDetectedMovements(acc: SavingsAccount, statement: MonthlyStatement): Promise<void> {
+    const normAcc = acc.accountNumber ? normalizeAccountNumber(acc.accountNumber) : null;
+    const byTarget = normAcc
+      ? statement.transactions.filter(
+          (t) => t.targetAccountNumber && normalizeAccountNumber(t.targetAccountNumber) === normAcc,
+        )
+      : [];
+    const matches = byTarget.length > 0 ? byTarget : this.savingsRegexMatches(acc, statement.transactions);
+    for (const t of matches) await this.safeAddMovement(acc, t, -t.amount, statement.id);
+  }
+
+  /** Transactions qui matchent le motif du compte ; un mouvement daté avant le solde initial est déjà compris dans ce solde (compte ouvert après coup, re-scan) → ignoré. */
+  private savingsRegexMatches(acc: SavingsAccount, transactions: Transaction[]): Transaction[] {
+    if (!acc.matchPattern) return [];
+    const regex = this.compilePattern(acc.matchPattern, `savings ${acc.id}`);
+    if (!regex) return [];
+    return transactions.filter(
+      (t) => regex.test(t.description) && (!acc.initialBalanceDate || t.date >= acc.initialBalanceDate),
+    );
   }
 
   private async safeAddMovement(acc: SavingsAccount, t: Transaction, amount: number, statementId: string): Promise<void> {
@@ -424,31 +361,22 @@ export class AutoSyncService {
     const loans = await this.loans.getAll();
     // Invariant "1 transaction bancaire ↔ 1 crédit" : les tx déjà occurrences
     // d'un loan sur ce statement (runs précédents inclus) ne sont pas réallouées.
-    const allocatedTxIds = new Set<string>();
-    for (const l of loans) {
-      for (const occ of l.occurrencesDetected) {
-        if (occ.statementId === statement.id && occ.transactionId) allocatedTxIds.add(occ.transactionId);
-      }
-    }
+    const allocated = allocatedTxIds(loans, statement.id);
     // Identifiants (contrat/RUM) de TOUS les crédits actifs : une tx qui porte
     // l'identifiant d'un autre crédit ne peut pas être un match regex-only du
     // crédit courant (sinon le 1er Sofinco traité vole les virements du 2e).
-    const idsByLoan = new Map<string, string[]>();
-    for (const l of loans) {
-      if (!l.isActive) continue;
-      idsByLoan.set(l.id, [l.contractRef ?? '', ...(l.rumRefs ?? [])].map(normalizeIdentifier).filter((x) => x.length >= 4));
-    }
-    for (const loan of loans) {
-      if (!loan.isActive) continue;
-      const kind = LoansService.getLoanKind(loan);
-      if (kind === 'installment') {
+    const active = loans.filter((l) => l.isActive);
+    const idsOf = (l: Loan) =>
+      [l.contractRef ?? '', ...(l.rumRefs ?? [])].map(normalizeIdentifier).filter((x) => x.length >= 4);
+    for (const loan of active) {
+      if (LoansService.getLoanKind(loan) === 'installment') {
         await this.syncInstallmentLoan(loan, statement);
       } else {
-        const foreignIds = [...idsByLoan.entries()].filter(([id]) => id !== loan.id).flatMap(([, ids]) => ids);
-        await this.syncStandardLoan(loan, statement, allocatedTxIds, foreignIds);
+        const foreignIds = active.filter((l) => l.id !== loan.id).flatMap(idsOf);
+        await this.syncStandardLoan(loan, statement, allocated, foreignIds);
       }
     }
-    await this.syncDraws(statement, allocatedTxIds);
+    await this.syncDraws(statement, allocated);
   }
 
   /**
@@ -530,65 +458,10 @@ export class AutoSyncService {
   private async syncInstallmentLoan(loan: Loan, statement: MonthlyStatement): Promise<void> {
     const schedule = loan.installmentSchedule;
     if (!schedule || schedule.length === 0) return;
-    const norm = foldAccents;
-    const creditorNorm = norm(loan.creditor ?? '');
-    const merchantNorm = norm(loan.installmentMerchant ?? '');
-    if (!creditorNorm && !merchantNorm) return;
-
+    if (!foldAccents(loan.creditor ?? '') && !foldAccents(loan.installmentMerchant ?? '')) return;
     // Cross-loan dedup : tx déjà allouées à d'autres loans actifs (toutes kinds)
-    const allLoans = await this.loans.getAll();
-    const usedTxIds = new Set<string>();
-    for (const other of allLoans) {
-      if (other.id === loan.id) continue;
-      for (const occ of other.occurrencesDetected) {
-        if (occ.statementId === statement.id && occ.transactionId) usedTxIds.add(occ.transactionId);
-      }
-    }
-
-    const txs = statement.transactions;
-    const localUsed = new Set<string>();
-    const payments: Array<{ lineIndex: number; occ: OccurrenceInput }> = [];
-    for (let i = 0; i < schedule.length; i++) {
-      const line = schedule[i];
-      if (line.paid) continue;
-      const dueDateMs = new Date(line.dueDate + 'T00:00:00Z').getTime();
-      const lowerMs = dueDateMs - 3 * 24 * 3600 * 1000;
-      const upperMs = dueDateMs + 15 * 24 * 3600 * 1000;
-      let bestTx: typeof txs[number] | null = null;
-      let bestDelta = Infinity;
-      for (const t of txs) {
-        if (t.amount >= 0) continue;
-        if (usedTxIds.has(t.id) || localUsed.has(t.id)) continue;
-        const desc = norm(t.description);
-        const matchesCreditor = creditorNorm && desc.includes(creditorNorm);
-        const matchesMerchant = merchantNorm && desc.includes(merchantNorm);
-        if (!matchesCreditor && !matchesMerchant) continue;
-        const txMs = new Date(t.date + 'T00:00:00Z').getTime();
-        if (txMs < lowerMs || txMs > upperMs) continue;
-        const expected = -Math.abs(line.amount);
-        if (Math.abs(t.amount - expected) > 0.5) continue;
-        const delta = Math.abs(txMs - dueDateMs);
-        if (delta < bestDelta) {
-          bestTx = t;
-          bestDelta = delta;
-        }
-      }
-      const matchedTx = bestTx;
-      if (matchedTx) localUsed.add(matchedTx.id);
-      if (!matchedTx) continue;
-
-      payments.push({
-        lineIndex: i,
-        occ: {
-          statementId: statement.id,
-          date: matchedTx.date,
-          amount: matchedTx.amount,
-          transactionId: matchedTx.id,
-          description: matchedTx.description,
-          source: 'bank_statement',
-        },
-      });
-    }
+    const usedTxIds = allocatedTxIds(await this.loans.getAll(), statement.id, loan.id);
+    const payments = matchInstallmentPayments(loan, statement.id, statement.transactions, usedTxIds);
     // Un seul read-modify-write pour tout le relevé (L13 t3) : l'occurrence et
     // la ligne payée sont écrites ensemble (dédup par addOccurrence conservée).
     if (payments.length > 0) {
@@ -619,17 +492,14 @@ export class AutoSyncService {
   ): Promise<void> {
     let regex: RegExp | null = null;
     if (loan.matchPattern) {
-      try { regex = new RegExp(loan.matchPattern, 'i'); }
-      catch { this.logger.warn(`Invalid regex on loan ${loan.id}: ${loan.matchPattern}`); return; }
+      regex = this.compilePattern(loan.matchPattern, `loan ${loan.id}`);
+      if (!regex) return;
     }
-    const identifiers: string[] = [];
-    if (loan.contractRef) identifiers.push(loan.contractRef);
-    if (loan.rumRefs) identifiers.push(...loan.rumRefs);
     // Comparaison sans espaces/points/tirets des deux côtés : le n° de
     // contrat est stocké « 471 283 395 60 » (relevé de crédit) mais le
     // libellé bancaire dit « 47128339560 » (vécu 2026-08, 22 691 € de
     // remboursements anticipés non rattachés).
-    const normalizedIds = identifiers
+    const normalizedIds = [...(loan.contractRef ? [loan.contractRef] : []), ...(loan.rumRefs ?? [])]
       .map((s) => normalizeIdentifier(s))
       .filter((s) => s.length >= 4);
     if (normalizedIds.length === 0 && !regex) return;
@@ -641,52 +511,7 @@ export class AutoSyncService {
     const candidates = statement.transactions.filter(
       (t) => t.amount < 0 && !allocatedTxIds.has(t.id) && !NOT_A_CREDIT.test(t.description),
     );
-    const hasIdentifier = (desc: string): boolean => {
-      const norm = normalizeIdentifier(desc);
-      return normalizedIds.some((id) => norm.includes(id));
-    };
-    const hasForeignIdentifier = (desc: string): boolean => {
-      const norm = normalizeIdentifier(desc);
-      return foreignIds.some((id) => norm.includes(id));
-    };
-    const isEarly = (t: { description: string; amount: number }) => isEarlyRepayment(t, loan.monthlyPayment);
-    // Identifiant dans le libellé = match certain (tous retenus).
-    const strong = candidates.filter((t) => hasIdentifier(t.description));
-    // Regex seule = match probable → au plus 1 par mois calendaire, la tx la
-    // plus proche de la mensualité attendue. Les remboursements anticipés
-    // (gros virement) échappent à ce plafond : ils coexistent avec la
-    // mensualité du mois.
-    const monthOf = (d: string) => monthKey(d);
-    // Mois déjà couverts : occurrences existantes (idempotence au re-run — sans
-    // ça, un re-pick no-op consommerait la tx au détriment d'un autre loan)
-    // + matches par identifiant de ce run. Les anticipés ne « prennent » pas
-    // le mois.
-    const takenMonths = new Set([
-      ...loan.occurrencesDetected.filter((o) => o.source !== 'early_repayment').map((o) => monthOf(o.date)),
-      ...strong.filter((t) => !isEarly(t)).map((t) => monthOf(t.date)),
-    ]);
-    const weakByMonth = new Map<string, typeof candidates>();
-    const weakEarly: typeof candidates = [];
-    if (regex) {
-      for (const t of candidates) {
-        if (hasIdentifier(t.description) || hasForeignIdentifier(t.description) || !regex.test(t.description)) continue;
-        if (isEarly(t)) {
-          weakEarly.push(t);
-          continue;
-        }
-        const m = monthOf(t.date);
-        if (takenMonths.has(m)) continue;
-        const bucket = weakByMonth.get(m);
-        if (bucket) bucket.push(t);
-        else weakByMonth.set(m, [t]);
-      }
-    }
-    const picked = [...strong, ...weakEarly];
-    for (const txs of weakByMonth.values()) {
-      const expected = loan.monthlyPayment ?? 0;
-      txs.sort((a, b) => Math.abs(Math.abs(a.amount) - expected) - Math.abs(Math.abs(b.amount) - expected));
-      picked.push(txs[0]);
-    }
+    const picked = pickStandardLoanTxs(loan, candidates, regex, normalizedIds, foreignIds);
 
     // Un seul read-modify-write pour tout le lot du relevé (L13) ; l'ordre est
     // conservé, donc la dédup mensuelle de addOccurrence s'applique comme avant.
@@ -700,7 +525,7 @@ export class AutoSyncService {
         amount: t.amount,
         transactionId: t.id,
         description: t.description,
-        ...(isEarly(t) ? { source: 'early_repayment' as const } : {}),
+        ...(isEarlyRepayment(t, loan.monthlyPayment) ? { source: 'early_repayment' as const } : {}),
       })),
     );
   }
@@ -723,119 +548,115 @@ export class AutoSyncService {
   private static readonly MIN_OCCURRENCES_AUTO_CREATE = 5;
 
   private async autoCreateLoansFromSuggestions(): Promise<void> {
-    const suggestions = await this.suggestions.getPending();
+    const byKey = await this.bucketLoanSuggestions(await this.suggestions.getPending());
+    // For each (creditor, amount) bucket, auto-create one Loan UNLESS a similar
+    // Loan already exists.
+    for (const [groupKey, sugs] of byKey.entries()) {
+      await this.autoCreateFromBucket(groupKey, sugs, [...byKey.keys()]);
+    }
+  }
 
-    // Group loan-type suggestions by (creditor + monthlyAmount rounded).
-    // A single creditor can have multiple credits (e.g., Carrefour Banque a une
-    // réserve + une carte Pass), each with a distinct monthly payment.
-    // Grouping by montant arrondi évite de fusionner ces sous-crédits.
-    type SuggWithCreditor = (typeof suggestions)[number] & { creditor: string };
+  /**
+   * Suggestion de crédit candidate à l'auto-création : flux Claude classique,
+   * type loan, créancier de la liste partagée des établissements de crédit.
+   */
+  private static isCreditSuggestion(s: PendingSuggestion): s is SuggWithCreditor {
+    // Round 4 fix I-1 : verrou "suggestions only" — les suggestions de la
+    // détection LLM (credit-detection module) ne sont JAMAIS auto-créées
+    // ni snoozées par ce flux, quel que soit le creditor ou le nombre
+    // d'occurrences. Elles attendent le clic explicite de l'user
+    // (`/loan-suggestions/:id/accept` ou `/accept-installment`).
+    if (s.source === 'llm_detection') return false;
+    if (s.suggestedType !== 'loan' || !s.creditor) return false;
+    const creditorKey = s.creditor.toLowerCase().trim();
+    if (!isCreditInstitution(creditorKey)) return false;
+    // L44 : une grande banque n'est un crédit qu'avec un mot de crédit hors
+    // de son nom (« BNP PARIBAS CARDIF ASSURANCE EMPRUNTEUR » n'en est pas).
+    return !MORTGAGE_BANKS.has(canonicalInstitution(creditorKey) ?? '') || hasCreditWord(`${s.label} ${s.matchPattern}`);
+  }
+
+  /**
+   * Group loan-type suggestions by (creditor + monthlyAmount rounded).
+   * A single creditor can have multiple credits (e.g., Carrefour Banque a une
+   * réserve + une carte Pass), each with a distinct monthly payment.
+   * Grouping by montant arrondi évite de fusionner ces sous-crédits.
+   * Les paiements échelonnés (4X/3X/FacilyPay/PayLater) sont reportés.
+   */
+  private async bucketLoanSuggestions(suggestions: PendingSuggestion[]): Promise<Map<string, SuggWithCreditor[]>> {
     const byKey = new Map<string, SuggWithCreditor[]>();
     for (const s of suggestions) {
-      // Round 4 fix I-1 : verrou "suggestions only" — les suggestions de la
-      // détection LLM (credit-detection module) ne sont JAMAIS auto-créées
-      // ni snoozées par ce flux, quel que soit le creditor ou le nombre
-      // d'occurrences. Elles attendent le clic explicite de l'user
-      // (`/loan-suggestions/:id/accept` ou `/accept-installment`). Avant ce
-      // fix, une suggestion llm_detection avec un creditor whitelisté et
-      // ≥5 occurrencesSeen était auto-créée en Loan comme n'importe quelle
-      // suggestion du flux Claude classique — contournant le verrou.
-      if (s.source === 'llm_detection') continue;
-      if (s.suggestedType !== 'loan' || !s.creditor) continue;
-      const creditorKey = s.creditor.toLowerCase().trim();
-      if (!isCreditInstitution(creditorKey)) continue;
-      // L44 : une grande banque n'est un crédit qu'avec un mot de crédit hors
-      // de son nom (« BNP PARIBAS CARDIF ASSURANCE EMPRUNTEUR » n'en est pas).
-      if (
-        MORTGAGE_BANKS.has(canonicalInstitution(creditorKey) ?? '') &&
-        !hasCreditWord(`${s.label} ${s.matchPattern}`)
-      ) {
-        continue;
-      }
-      // Filter pay-in-N (paiements échelonnés 4X/3X/FacilyPay/PayLater)
-      if (
-        AutoSyncService.PAY_IN_N_PATTERN.test(s.label) ||
-        AutoSyncService.PAY_IN_N_PATTERN.test(s.matchPattern)
-      ) {
-        this.logger.log(
-          `Skipping pay-in-N pattern: "${s.label}" (creditor=${s.creditor}) — pas un vrai crédit`,
-        );
+      if (!AutoSyncService.isCreditSuggestion(s)) continue;
+      if (AutoSyncService.PAY_IN_N_PATTERN.test(s.label) || AutoSyncService.PAY_IN_N_PATTERN.test(s.matchPattern)) {
+        this.logger.log(`Skipping pay-in-N pattern: "${s.label}" (creditor=${s.creditor}) — pas un vrai crédit`);
         // Snooze pour ne pas re-proposer en boucle, mais laisser l'user trier
-        try { await this.suggestions.snooze(s.id, 'auto'); } catch { /* noop */ }
+        await this.snoozeQuietly([s]);
         continue;
       }
       // Round to nearest euro for the bucket key (accommodates 99.37 vs 99.50 etc.)
-      const amountKey = Math.round(s.monthlyAmount).toString();
-      const groupKey = `${creditorKey}|${amountKey}`;
-      if (!byKey.has(groupKey)) byKey.set(groupKey, []);
-      byKey.get(groupKey)!.push(s as SuggWithCreditor);
+      const groupKey = `${s.creditor.toLowerCase().trim()}|${Math.round(s.monthlyAmount).toString()}`;
+      byKey.set(groupKey, [...(byKey.get(groupKey) ?? []), s]);
     }
+    return byKey;
+  }
 
-    // For each (creditor, amount) bucket, auto-create one Loan UNLESS a similar
-    // Loan already exists. Délégué au matcher unifié `findExistingLoan` via
-    // ses signaux creditor+monthlyAmount (confidence 'medium').
-    for (const [groupKey, sugs] of byKey.entries()) {
-      const [creditorKey, amountStr] = groupKey.split('|');
-      const bucketAmount = Number(amountStr);
-      const sugCreditor = sugs[0].creditor;
-      const existingMatch = await this.loans.findExistingLoan({
-        creditor: sugCreditor,
-        monthlyAmount: bucketAmount,
-      });
-      if (existingMatch) {
-        this.logger.log(
-          `Skipping auto-create for ${creditorKey} @${bucketAmount}€ : matched ${existingMatch.loan.id} (${existingMatch.confidence}, ${existingMatch.reason})`,
-        );
-        // Snooze suggestions liées
-        for (const s of sugs) {
-          try { await this.suggestions.snooze(s.id, 'auto'); } catch { /* noop */ }
-        }
-        continue;
-      }
-      // Seuil min d'occurrences : un pay-in-4 a 4 occurrences max.
-      // On somme les `occurrencesSeen` du bucket (les suggestions du même
-      // creditor+amount fusionnées sur plusieurs statements parses).
-      const totalOccurrences = sugs.reduce((s, sg) => s + sg.occurrencesSeen, 0);
-      if (totalOccurrences < AutoSyncService.MIN_OCCURRENCES_AUTO_CREATE) {
-        this.logger.log(
-          `Skipping auto-create for ${creditorKey} @${bucketAmount}€ : ${totalOccurrences} occurrences (< ${AutoSyncService.MIN_OCCURRENCES_AUTO_CREATE}). Snooze pour tri manuel.`,
-        );
-        for (const s of sugs) {
-          try { await this.suggestions.snooze(s.id, 'auto'); } catch { /* noop */ }
-        }
-        continue;
-      }
-      const totalMonthly = sugs.reduce((sum, s) => sum + s.monthlyAmount, 0);
-      const avgMonthly = Math.round((totalMonthly / sugs.length) * 100) / 100;
-      const creditor = sugs[0].creditor;
-      // Name disambiguation: if more than one bucket exists for this creditor,
-      // suffix with the amount so the user sees them as distinct.
-      const sameCreditorBuckets = [...byKey.keys()].filter((k) => k.startsWith(creditorKey + '|'));
-      const name = sameCreditorBuckets.length > 1
-        ? `${creditor} (${formatDecimalFr(avgMonthly)} €/mois)`
-        : creditor;
-      const escaped = escapeRegex(creditor);
-      // L44 : grande banque → nom ET mot de crédit (sinon le motif capte
-      // assurance, cotisation carte, virements…) ; autres inchangés.
-      const matchPattern =
-        mortgageBankMatchPattern(canonicalInstitution(creditor) ?? '') ??
-        escaped.split(/\s+/).join('.*');
-      await this.loans.create({
-        name,
-        type: 'classic',
-        category: 'consumer',
-        monthlyPayment: avgMonthly,
-        matchPattern,
-        isActive: true,
-        creditor,
-      });
-      this.logger.log(`Auto-created Loan ${name} (avg ${avgMonthly}€/mois)`);
-      for (const s of sugs) {
-        try {
-          await this.suggestions.snooze(s.id, 'auto');
-        } catch (err: unknown) {
-          this.logger.warn(`Failed to snooze suggestion ${s.id}: ${(err as Error)?.message ?? err}`);
-        }
+  private async snoozeQuietly(sugs: PendingSuggestion[]): Promise<void> {
+    for (const s of sugs) {
+      try { await this.suggestions.snooze(s.id, 'auto'); } catch { /* noop */ }
+    }
+  }
+
+  /**
+   * Un bucket (créancier, montant) : déjà couvert par un crédit existant
+   * (matcher unifié `findExistingLoan`, signaux creditor+monthlyAmount) ou
+   * sous le seuil d'occurrences → report ; sinon création d'un Loan.
+   */
+  private async autoCreateFromBucket(groupKey: string, sugs: SuggWithCreditor[], allKeys: string[]): Promise<void> {
+    const [creditorKey, amountStr] = groupKey.split('|');
+    const bucketAmount = Number(amountStr);
+    const creditor = sugs[0].creditor;
+    const existingMatch = await this.loans.findExistingLoan({ creditor, monthlyAmount: bucketAmount });
+    if (existingMatch) {
+      this.logger.log(
+        `Skipping auto-create for ${creditorKey} @${bucketAmount}€ : matched ${existingMatch.loan.id} (${existingMatch.confidence}, ${existingMatch.reason})`,
+      );
+      await this.snoozeQuietly(sugs);
+      return;
+    }
+    // Seuil min d'occurrences : un pay-in-4 a 4 occurrences max. On somme les
+    // `occurrencesSeen` du bucket (les suggestions du même creditor+amount
+    // fusionnées sur plusieurs statements parses).
+    const totalOccurrences = sugs.reduce((s, sg) => s + sg.occurrencesSeen, 0);
+    if (totalOccurrences < AutoSyncService.MIN_OCCURRENCES_AUTO_CREATE) {
+      this.logger.log(
+        `Skipping auto-create for ${creditorKey} @${bucketAmount}€ : ${totalOccurrences} occurrences (< ${AutoSyncService.MIN_OCCURRENCES_AUTO_CREATE}). Snooze pour tri manuel.`,
+      );
+      await this.snoozeQuietly(sugs);
+      return;
+    }
+    const avgMonthly = Math.round((sugs.reduce((sum, s) => sum + s.monthlyAmount, 0) / sugs.length) * 100) / 100;
+    // Name disambiguation: if more than one bucket exists for this creditor,
+    // suffix with the amount so the user sees them as distinct.
+    const sameCreditorBuckets = allKeys.filter((k) => k.startsWith(creditorKey + '|'));
+    const name = sameCreditorBuckets.length > 1 ? `${creditor} (${formatDecimalFr(avgMonthly)} €/mois)` : creditor;
+    // L44 : grande banque → nom ET mot de crédit (sinon le motif capte
+    // assurance, cotisation carte, virements…) ; autres inchangés.
+    const matchPattern =
+      mortgageBankMatchPattern(canonicalInstitution(creditor) ?? '') ?? escapeRegex(creditor).split(/\s+/).join('.*');
+    await this.loans.create({
+      name,
+      type: 'classic',
+      category: 'consumer',
+      monthlyPayment: avgMonthly,
+      matchPattern,
+      isActive: true,
+      creditor,
+    });
+    this.logger.log(`Auto-created Loan ${name} (avg ${avgMonthly}€/mois)`);
+    for (const s of sugs) {
+      try {
+        await this.suggestions.snooze(s.id, 'auto');
+      } catch (err: unknown) {
+        this.logger.warn(`Failed to snooze suggestion ${s.id}: ${(err as Error)?.message ?? err}`);
       }
     }
   }

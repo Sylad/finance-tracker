@@ -7,10 +7,13 @@ import { Loan, LoanInput, LoanOccurrence, LoanOccurrenceSource, LoanStatementSna
 import { EventBusService } from '../events/event-bus.service';
 import { RequestDataDirService } from '../demo/request-data-dir.service';
 import { StorageService } from '../storage/storage.service';
-import { PAY_IN_N_PATTERN } from './loans-patterns';
+import { refsMatch, loanKind } from './loans-identity.helper';
+import { applyLoanPatch } from './loans-merge-patch.helper';
+import { matchExistingLoan } from './loans-matcher.helper';
+import { SuspiciousLoan, LastStatementRef, payInNSuspect, lastStatementRef, absentFromLastStatement } from './loans-suspicious.helper';
+import { findDuplicateGroups, mergeLoansInto } from './loans-duplicates.helper';
+import { creditGroups, averageAbs, splitLoanName, loanFromGroup } from './loans-split.helper';
 import { monthKey } from '../../common/month-key';
-import { clusterByAmount } from '../../common/amount-clustering';
-import { formatDecimalFr } from '../../common/money';
 
 export interface CreditStatementSnapshotInput {
   creditor: string;
@@ -112,6 +115,8 @@ export interface AmortizationSnapshotInput {
   accountNumber?: string | null;
   schedule: AmortizationLine[];
 }
+
+export type LoanHealth = 'complete' | 'partial' | 'gap';
 
 export interface OccurrenceInput {
   statementId: string;
@@ -250,22 +255,13 @@ export class LoansService {
     return loan;
   }
 
-  private applyOccurrence(
-    loan: Loan,
-    occ: {
-      statementId: string;
-      date: string;
-      amount: number;
-      transactionId: string | null;
-      description?: string;
-      source?: LoanOccurrenceSource;
-    },
-  ): boolean {
+  private applyOccurrence(loan: Loan, occ: OccurrenceInput): boolean {
     const source: LoanOccurrenceSource = occ.source ?? 'bank_statement';
 
     // Niveau 1 : dédup stricte (statementId, transactionId)
-    const dupKey = (o: LoanOccurrence) => `${o.statementId}|${o.transactionId ?? ''}`;
-    const newKey = `${occ.statementId}|${occ.transactionId ?? ''}`;
+    const dupKey = (o: { statementId: string; transactionId: string | null }) =>
+      `${o.statementId}|${o.transactionId ?? ''}`;
+    const newKey = dupKey(occ);
     if (loan.occurrencesDetected.some((o) => dupKey(o) === newKey)) {
       this.logger.debug(`Skipping exact duplicate occurrence on loan ${loan.id} (${newKey})`);
       return false;
@@ -275,12 +271,9 @@ export class LoansService {
     // Ne s'applique qu'aux DÉBITS (invariant "1 débit/mois") : les tirages
     // (amount > 0) peuvent être multiples dans le mois et ne bloquent pas la
     // mensualité du même mois.
-    const monthOf = monthKey;
-    const newMonth = monthOf(occ.date);
     if (occ.amount > 0) {
-      const newDraw: LoanOccurrence = { id: randomUUID(), ...occ, source };
-      loan.occurrencesDetected.push(newDraw);
-      if (loan.type === 'revolving' && loan.usedAmount != null) {
+      loan.occurrencesDetected.push({ id: randomUUID(), ...occ, source });
+      if (LoansService.tracksBalance(loan)) {
         loan.usedAmount = Math.round((loan.usedAmount + occ.amount) * 100) / 100;
       }
       loan.updatedAt = new Date().toISOString();
@@ -289,66 +282,72 @@ export class LoansService {
     // Un remboursement anticipé n'est pas une mensualité : il échappe à
     // l'invariant "1 débit/mois" dans les deux sens (il n'est pas bloqué par
     // la mensualité du mois, et ne bloque pas celle-ci).
+    const newMonth = monthKey(occ.date);
     const existingSameMonth =
       source === 'early_repayment'
         ? undefined
         : loan.occurrencesDetected.find(
-            (o) => o.amount < 0 && o.source !== 'early_repayment' && monthOf(o.date) === newMonth,
+            (o) => o.amount < 0 && o.source !== 'early_repayment' && monthKey(o.date) === newMonth,
           );
-    if (existingSameMonth) {
-      const existingPrio = occurrenceSourcePriority(existingSameMonth.source);
-      const newPrio = occurrenceSourcePriority(source);
-      if (newPrio <= existingPrio) {
-        this.logger.debug(
-          `Skipping occurrence on loan ${loan.id} for ${newMonth} — existing ${existingSameMonth.source ?? 'bank'} has equal/higher priority`,
-        );
-        return false;
-      }
-      // Nouvelle source plus prioritaire → remplacement
-      this.logger.log(
-        `Replacing ${existingSameMonth.source ?? 'bank'} occurrence with ${source} on loan ${loan.id} for ${newMonth}`,
-      );
-      loan.occurrencesDetected = loan.occurrencesDetected.filter(
-        (o) => o.id !== existingSameMonth.id,
-      );
-      // L'occurrence remplacée avait déjà décrémenté l'encours (hors relevé de
-      // crédit et après la baseline) : on rend ce montant, sinon la nouvelle
-      // occurrence le décrémente une seconde fois. Sauf si la remplaçante est
-      // un relevé de crédit : son snapshot, appliqué juste avant (ordre réel de
-      // l'import), a posé usedAmount = solde du relevé et écrasé ce décrément.
-      if (
-        loan.type === 'revolving' &&
-        loan.usedAmount != null &&
-        existingSameMonth.source !== 'credit_statement' &&
-        source !== 'credit_statement'
-      ) {
-        const baseline = loan.lastStatementSnapshot?.extractedValues?.statementDate;
-        // Un snapshot appliqué APRÈS l'enregistrement de l'occurrence a écrasé
-        // son décrément : rien à rendre (sans recordedAt, repli sur la date).
-        const snapshotAt = loan.lastStatementSnapshot?.date;
-        const overwritten =
-          !!snapshotAt && !!existingSameMonth.recordedAt && existingSameMonth.recordedAt < snapshotAt;
-        if (!overwritten && (!baseline || existingSameMonth.date > baseline)) {
-          loan.usedAmount = Math.round((loan.usedAmount + Math.abs(existingSameMonth.amount)) * 100) / 100;
-        }
-      }
-    }
+    if (existingSameMonth && !this.replaceMonthlyDebit(loan, existingSameMonth, source, newMonth)) return false;
 
-    const newOcc: LoanOccurrence = { id: randomUUID(), ...occ, source, recordedAt: new Date().toISOString() };
-    loan.occurrencesDetected.push(newOcc);
+    loan.occurrencesDetected.push({ id: randomUUID(), ...occ, source, recordedAt: new Date().toISOString() });
     // Décrément d'encours : PAS pour une occurrence credit_statement (le
     // snapshot officiel qui l'accompagne pose déjà usedAmount = solde du
     // relevé, mensualité incluse — la décrémenter en plus = double comptage,
     // review 2026-08-13), et PAS pour un débit daté ≤ statementDate du
     // dernier relevé de crédit (déjà dans la baseline — miroir du garde
     // `afterBaseline` des tirages).
-    if (loan.type === 'revolving' && loan.usedAmount != null && source !== 'credit_statement') {
-      const baseline = loan.lastStatementSnapshot?.extractedValues?.statementDate;
-      if (!baseline || occ.date > baseline) {
-        loan.usedAmount = Math.max(0, Math.round((loan.usedAmount - Math.abs(occ.amount)) * 100) / 100);
-      }
+    if (LoansService.tracksBalance(loan) && source !== 'credit_statement' && LoansService.afterBaseline(loan, occ.date)) {
+      loan.usedAmount = Math.max(0, Math.round((loan.usedAmount - Math.abs(occ.amount)) * 100) / 100);
     }
     loan.updatedAt = new Date().toISOString();
+    return true;
+  }
+
+  /** Revolving dont l'encours est suivi : les mouvements le font varier. */
+  private static tracksBalance(loan: Loan): loan is Loan & { usedAmount: number } {
+    return loan.type === 'revolving' && loan.usedAmount != null;
+  }
+
+  /** Date postérieure à la baseline (statementDate du dernier relevé de crédit), ou pas de baseline. */
+  private static afterBaseline(loan: Loan, date: string): boolean {
+    const baseline = loan.lastStatementSnapshot?.extractedValues?.statementDate;
+    return !baseline || date > baseline;
+  }
+
+  /**
+   * Dédup mensuelle : la nouvelle occurrence remplace celle du mois seulement
+   * si sa source est plus prioritaire (retourne false sinon : rien ne change).
+   */
+  private replaceMonthlyDebit(
+    loan: Loan,
+    existing: LoanOccurrence,
+    source: LoanOccurrenceSource,
+    month: string,
+  ): boolean {
+    if (occurrenceSourcePriority(source) <= occurrenceSourcePriority(existing.source)) {
+      this.logger.debug(
+        `Skipping occurrence on loan ${loan.id} for ${month} — existing ${existing.source ?? 'bank'} has equal/higher priority`,
+      );
+      return false;
+    }
+    this.logger.log(`Replacing ${existing.source ?? 'bank'} occurrence with ${source} on loan ${loan.id} for ${month}`);
+    loan.occurrencesDetected = loan.occurrencesDetected.filter((o) => o.id !== existing.id);
+    // L'occurrence remplacée avait déjà décrémenté l'encours (hors relevé de
+    // crédit et après la baseline) : on rend ce montant, sinon la nouvelle
+    // occurrence le décrémente une seconde fois. Sauf si la remplaçante est
+    // un relevé de crédit : son snapshot, appliqué juste avant (ordre réel de
+    // l'import), a posé usedAmount = solde du relevé et écrasé ce décrément.
+    // Un snapshot appliqué APRÈS l'enregistrement de l'occurrence a aussi
+    // écrasé son décrément : rien à rendre (sans recordedAt, repli sur la date).
+    const snapshotAt = loan.lastStatementSnapshot?.date;
+    const overwritten = !!snapshotAt && !!existing.recordedAt && existing.recordedAt < snapshotAt;
+    const counted =
+      existing.source !== 'credit_statement' && source !== 'credit_statement' && !overwritten;
+    if (LoansService.tracksBalance(loan) && counted && LoansService.afterBaseline(loan, existing.date)) {
+      loan.usedAmount = Math.round((loan.usedAmount + Math.abs(existing.amount)) * 100) / 100;
+    }
     return true;
   }
 
@@ -363,24 +362,24 @@ export class LoansService {
       // asymétrie corrigée que savings.removeMovementsForStatement) : sans ce
       // reverse, chaque cycle delete+réimport faisait dériver usedAmount
       // d'une mensualité (review 2026-08-13).
-      if (loan.type === 'revolving' && loan.usedAmount != null) {
-        const baseline = loan.lastStatementSnapshot?.extractedValues?.statementDate;
-        let delta = 0;
-        for (const o of removed) {
-          if (o.amount > 0) {
-            delta -= o.amount; // tirage retiré → l'encours redescend
-          } else if (o.source !== 'credit_statement' && (!baseline || o.date > baseline)) {
-            delta += Math.abs(o.amount); // mensualité retirée → l'encours remonte
-          }
-        }
-        if (delta !== 0) {
-          loan.usedAmount = Math.max(0, Math.round((loan.usedAmount + delta) * 100) / 100);
-        }
+      const delta = LoansService.tracksBalance(loan) ? LoansService.removalDelta(loan, removed) : 0;
+      if (delta !== 0) {
+        loan.usedAmount = Math.max(0, Math.round((loan.usedAmount! + delta) * 100) / 100);
       }
       dirty = true;
       loan.updatedAt = new Date().toISOString();
     }
     if (dirty) await this.persist(all);
+  }
+
+  /** Variation d'encours quand on retire des occurrences : tirage → l'encours redescend, mensualité comptée → il remonte. */
+  private static removalDelta(loan: Loan, removed: LoanOccurrence[]): number {
+    let delta = 0;
+    for (const o of removed) {
+      if (o.amount > 0) delta -= o.amount;
+      else if (o.source !== 'credit_statement' && LoansService.afterBaseline(loan, o.date)) delta += Math.abs(o.amount);
+    }
+    return delta;
   }
 
   async resetRevolving(id: string, newUsedAmount: number): Promise<Loan> {
@@ -434,136 +433,44 @@ export class LoansService {
       return { split: false, createdCount: 0, groups: [] };
     }
 
-    // Helper: extract ALL numeric sequences (>=8 digits) from a description
-    const extractAllRefs = (desc: string | undefined): string[] => {
-      if (!desc) return [];
-      return [...desc.matchAll(/\d{8,}/g)].map((m) => m[0]);
-    };
-
-    // Pre-count global frequency of each numeric sequence across all occurrences.
-    // A "stable" reference (= contract number) appears in ≥ 2 occurrences.
-    // A unique sequence (= virement reference, unique per tx) is filtered out.
-    const refCounts = new Map<string, number>();
-    for (const o of original.occurrencesDetected) {
-      for (const r of extractAllRefs(o.description)) {
-        refCounts.set(r, (refCounts.get(r) ?? 0) + 1);
-      }
-    }
-    // Pick the stable ref for an occurrence: longest then most frequent.
-    const stableRef = (desc: string | undefined): string => {
-      const refs = extractAllRefs(desc).filter((r) => (refCounts.get(r) ?? 0) >= 2);
-      if (refs.length === 0) return '';
-      return refs.sort((a, b) => {
-        if (b.length !== a.length) return b.length - a.length;
-        return (refCounts.get(b) ?? 0) - (refCounts.get(a) ?? 0);
-      })[0];
-    };
-
-    // Filter to debits only (loans are negative-amount transactions).
-    // Positive amounts (refunds, avoirs) are not credit repayments.
+    // Débits uniquement : les montants positifs (avoirs, tirages) ne sont pas
+    // des remboursements de crédit.
     const debits = original.occurrencesDetected.filter((o) => o.amount < 0);
     if (debits.length < 2) {
       return { split: false, createdCount: 0, groups: [] };
     }
-
-    // Cluster occurrences:
-    //  1) Group strictly by stable reference first (very strong signal).
-    //  2) Within each ref-group (or within "no ref"), cluster amounts with
-    //     a tolerance of ±5 % to absorb interest variations on the same loan.
-    type Bucket = { amount: number; ref: string; occurrences: LoanOccurrence[] };
-    const refGroups = new Map<string, LoanOccurrence[]>();
-    for (const o of debits) {
-      const ref = stableRef(o.description);
-      if (!refGroups.has(ref)) refGroups.set(ref, []);
-      refGroups.get(ref)!.push(o);
-    }
-
-    const allGroups = new Map<string, Bucket>();
-    for (const [ref, occList] of refGroups.entries()) {
-      const buckets: Bucket[] = clusterByAmount(occList, (o) => o.amount).map((occurrences) => ({
-        amount: 0,
-        ref,
-        occurrences,
-      }));
-      // Re-key each bucket (use rounded median amount)
-      for (const b of buckets) {
-        const median = Math.round(b.occurrences.reduce((s, x) => s + Math.abs(x.amount), 0) / b.occurrences.length);
-        b.amount = median;
-        allGroups.set(`${median}|${ref}`, b);
-      }
-    }
-
-    // Filter to groups that LOOK LIKE a real credit:
-    //  - Seen across ≥ 3 distinct months (a credit lasts months/years)
-    //  - At most 1 occurrence per month (excludes card payments)
-    //  - For small amounts (< 30€), require ≥ 4 months (else likely subscription)
-    const groups = new Map<string, { amount: number; ref: string; occurrences: LoanOccurrence[] }>();
-    for (const [k, g] of allGroups.entries()) {
-      const monthsSeen = new Set(g.occurrences.map((o) => monthKey(o.date)));
-      const maxPerMonth = Math.max(...[...monthsSeen].map((m) => g.occurrences.filter((o) => o.date.startsWith(m)).length));
-      const minMonths = g.amount < 30 ? 4 : 3;
-      if (monthsSeen.size >= minMonths && maxPerMonth <= 1) groups.set(k, g);
-    }
-
+    const groups = creditGroups(original.occurrencesDetected, debits);
     if (groups.size < 2) {
       const first = [...groups.values()][0];
       return { split: false, createdCount: 0, groups: [{ key: '0', amount: first?.amount ?? 0, ref: first?.ref, count: original.occurrencesDetected.length }] };
     }
 
-    // Sort groups by occurrence count descending — keep the largest in the original loan
-    const sorted = [...groups.entries()].sort((a, b) => b[1].occurrences.length - a[1].occurrences.length);
-    const keepGroup = sorted[0][1];
-    const otherGroups = sorted.slice(1);
-
-    // Helper: name suffix from amount + ref
-    const groupSuffix = (amount: number, ref: string): string => {
-      const refTail = ref ? `…${ref.slice(-4)}` : '';
-      return `(${formatDecimalFr(amount)} €/mois${refTail ? ` · ${refTail}` : ''})`;
-    };
+    // Le plus gros groupe (en occurrences) reste sur l'original.
+    const sorted = [...groups.values()].sort((a, b) => b.occurrences.length - a.occurrences.length);
+    const [keepGroup, ...otherGroups] = sorted;
 
     // Update original : ne retirer QUE les occurrences migrées vers les
     // nouveaux loans. Les tirages (amount > 0) et les débits hors clusters
     // qualifiés restent sur l'original — les supprimer perdait l'historique
     // draws et permettait leur re-comptage au prochain replay (review
     // 2026-08-13).
-    const keepAvg = keepGroup.occurrences.reduce((s, o) => s + Math.abs(o.amount), 0) / keepGroup.occurrences.length;
-    const movedIds = new Set(otherGroups.flatMap(([, g]) => g.occurrences.map((o) => o.id)));
+    const movedIds = new Set(otherGroups.flatMap((g) => g.occurrences.map((o) => o.id)));
     original.occurrencesDetected = original.occurrencesDetected.filter((o) => !movedIds.has(o.id));
-    original.monthlyPayment = Math.round(keepAvg * 100) / 100;
-    original.name = `${original.creditor ?? original.name.split(' (')[0]} ${groupSuffix(original.monthlyPayment, keepGroup.ref)}`;
+    original.monthlyPayment = Math.round(averageAbs(keepGroup.occurrences) * 100) / 100;
+    original.name = splitLoanName(original, original.monthlyPayment, keepGroup.ref);
     original.updatedAt = new Date().toISOString();
 
-    // Create one new Loan per remaining group
+    // Un nouveau Loan par groupe restant
     const now = new Date().toISOString();
-    let createdCount = 0;
-    for (const [, group] of otherGroups) {
-      const avg = group.occurrences.reduce((s, o) => s + Math.abs(o.amount), 0) / group.occurrences.length;
-      const newLoan: Loan = {
-        id: randomUUID(),
-        name: `${original.creditor ?? original.name.split(' (')[0]} ${groupSuffix(Math.round(avg * 100) / 100, group.ref)}`,
-        type: original.type,
-        category: original.category,
-        monthlyPayment: Math.round(avg * 100) / 100,
-        matchPattern: original.matchPattern,
-        isActive: original.isActive,
-        creditor: original.creditor,
-        startDate: original.startDate,
-        endDate: original.endDate,
-        initialPrincipal: undefined,
-        maxAmount: undefined,
-        usedAmount: undefined,
-        occurrencesDetected: group.occurrences,
-        createdAt: now,
-        updatedAt: now,
-      };
+    for (const group of otherGroups) {
+      const newLoan = loanFromGroup(original, group, now);
       all.push(newLoan);
-      createdCount++;
       this.logger.log(`Split: created ${newLoan.name} from ${original.id} with ${group.occurrences.length} occurrences`);
     }
     await this.persist(all);
     return {
       split: true,
-      createdCount,
+      createdCount: otherGroups.length,
       groups: [...groups.entries()].map(([key, g]) => ({ key, amount: g.amount, ref: g.ref || undefined, count: g.occurrences.length })),
     };
   }
@@ -657,151 +564,7 @@ export class LoansService {
    * batching de plusieurs mutations dans une seule écriture.
    */
   static mergeLoanPatch(loan: Loan, patch: LoanPatch, source: LoanPatchSource): void {
-    const isUser = source === 'user';
-    const isAmortization = source === 'amortization';
-    const isCreditStatement = source === 'credit_statement';
-    const isAuto = !isUser; // toute source non-user est automatique
-
-    // creditor : preserve si déjà set (sauf si user override). Auto-fill si vide.
-    if (patch.creditor !== undefined) {
-      if (isUser) {
-        loan.creditor = patch.creditor || undefined;
-      } else if (!loan.creditor) {
-        loan.creditor = patch.creditor;
-      }
-    }
-
-    // contractRef : preserve user-set, auto-fill si vide
-    if (patch.contractRef !== undefined) {
-      if (isUser) {
-        loan.contractRef = patch.contractRef || undefined;
-      } else if (!loan.contractRef && patch.contractRef) {
-        loan.contractRef = patch.contractRef;
-      }
-    }
-
-    // rumRefs : ADDITIF (union dédup-normalisée)
-    if (patch.rumRefs && patch.rumRefs.length > 0) {
-      const existing = loan.rumRefs ?? [];
-      const merged = [...existing];
-      for (const r of patch.rumRefs) {
-        const known = merged.some((e) => LoansService.refsMatch(e, r));
-        if (!known) merged.push(r);
-      }
-      loan.rumRefs = merged.length > 0 ? merged : undefined;
-    }
-
-    // startDate : amortization gagne (source canonique). credit_statement
-    // peut auto-fill si vide. user peut tout écraser.
-    if (patch.startDate !== undefined) {
-      if (isUser || isAmortization) {
-        loan.startDate = patch.startDate;
-      } else if (!loan.startDate && patch.startDate) {
-        loan.startDate = patch.startDate;
-      }
-    }
-
-    // endDate : amortization gagne, credit_statement auto-update OK, user override
-    if (patch.endDate !== undefined) {
-      if (isUser || isAmortization || isCreditStatement) {
-        loan.endDate = patch.endDate;
-      }
-    }
-
-    // initialPrincipal : amortization-only (sauf user)
-    if (patch.initialPrincipal !== undefined) {
-      if (isUser || isAmortization) {
-        loan.initialPrincipal = patch.initialPrincipal;
-      }
-    }
-
-    // monthlyPayment : toute source peut update
-    if (patch.monthlyPayment !== undefined && Number.isFinite(patch.monthlyPayment) && patch.monthlyPayment > 0) {
-      loan.monthlyPayment = patch.monthlyPayment;
-    }
-
-    // maxAmount : credit_statement-only (revolving) sauf user
-    if (patch.maxAmount !== undefined) {
-      if (isUser || isCreditStatement) {
-        loan.maxAmount = patch.maxAmount;
-      }
-    }
-
-    // usedAmount : credit_statement-only (canonical) sauf user. amortization
-    // n'a aucune autorité sur usedAmount d'un revolving.
-    if (patch.usedAmount !== undefined) {
-      if (isUser || isCreditStatement) {
-        loan.usedAmount = patch.usedAmount;
-      }
-    }
-
-    // taeg : amortization > credit_statement, user peut override
-    if (patch.taeg !== undefined) {
-      if (isUser || isAmortization) {
-        loan.taeg = patch.taeg;
-      } else if (isCreditStatement && (loan.taeg == null)) {
-        // credit_statement : auto-fill si vide
-        loan.taeg = patch.taeg;
-      }
-    }
-
-    // amortizationSchedule : amortization-only
-    if (patch.amortizationSchedule !== undefined) {
-      if (isUser || isAmortization) {
-        loan.amortizationSchedule = patch.amortizationSchedule;
-      }
-    }
-
-    // lastStatementSnapshot : credit_statement-only
-    if (patch.lastStatementSnapshot !== undefined && isCreditStatement) {
-      loan.lastStatementSnapshot = patch.lastStatementSnapshot;
-    }
-
-    // type / kind : reclassification autorisée par credit_statement (source
-    // PDF officielle) et user. Skip si le loan a un kind='installment'
-    // explicite — c'est plus précis qu'un type='classic|revolving' et
-    // ne devrait jamais être écrasé par un import de relevé mensuel.
-    if (patch.type !== undefined) {
-      const isInstallmentLocked = loan.kind === 'installment';
-      if ((isUser || isCreditStatement) && !isInstallmentLocked) {
-        if (loan.type !== patch.type) {
-          loan.type = patch.type;
-          // Si type bascule classic↔revolving via PDF, sync kind aussi
-          if (loan.kind && loan.kind !== 'installment') {
-            loan.kind = patch.type;
-          }
-        }
-      }
-    }
-    if (patch.kind !== undefined) {
-      if (isUser || (isCreditStatement && loan.kind !== 'installment')) {
-        loan.kind = patch.kind;
-      }
-    }
-
-    if (isAuto || isUser) {
-      loan.updatedAt = new Date().toISOString();
-    }
-  }
-
-  /**
-   * Normalise une référence (contract / RUM) pour comparaison robuste :
-   * lowercase + strip espaces et tirets. Les références sont parfois
-   * formatées "1234 5678 9012" ou "ABC-DEF-123" sur les PDFs.
-   */
-  private static normalizeRef(s: string): string {
-    return s.toLowerCase().replace(/[\s-]/g, '');
-  }
-
-  /**
-   * Match tolérant entre deux références (substring dans les deux sens),
-   * pour gérer les abréviations côté organisme.
-   */
-  private static refsMatch(a: string, b: string): boolean {
-    const na = LoansService.normalizeRef(a);
-    const nb = LoansService.normalizeRef(b);
-    if (na.length < 4 || nb.length < 4) return false;
-    return na === nb || na.includes(nb) || nb.includes(na);
+    applyLoanPatch(loan, patch, source);
   }
 
   /**
@@ -824,87 +587,7 @@ export class LoansService {
     // par scan au lieu d'une par garde, L13 t2).
     const all = loans ?? (await this.getAll());
     if (all.length === 0) return null;
-
-    // 1. contractRef → high
-    if (signals.contractRef) {
-      const ref = signals.contractRef;
-      const hit = all.find((l) => l.contractRef && LoansService.refsMatch(l.contractRef, ref));
-      if (hit) return { loan: hit, confidence: 'high', reason: 'contractRef match' };
-    }
-
-    // 2. rumNumber → high
-    if (signals.rumNumber) {
-      const rum = signals.rumNumber;
-      const hit = all.find((l) =>
-        (l.rumRefs ?? []).some((r) => LoansService.refsMatch(r, rum)),
-      );
-      if (hit) return { loan: hit, confidence: 'high', reason: 'rumNumber match' };
-    }
-
-    // 3. creditor exact + initialPrincipal ±1% → medium.
-    // Cas plan d'amortissement : sa mensualité (capital + intérêts) exclut
-    // l'assurance, donc le signal mensualité ±5% rate le prêt existant
-    // (vécu 2026-08-13 : plan Sofinco 262,66 vs prêt 284,41 → doublon créé).
-    // Le capital initial, lui, est stable entre les deux sources.
-    if (signals.creditor && signals.initialPrincipal && signals.initialPrincipal > 0) {
-      const cred = signals.creditor.toLowerCase().trim();
-      const target = signals.initialPrincipal;
-      const hit = all.find((l) => {
-        const lcred = (l.creditor ?? '').toLowerCase().trim();
-        if (lcred !== cred) return false;
-        if (l.initialPrincipal == null || l.initialPrincipal <= 0) return false;
-        return Math.abs(l.initialPrincipal - target) <= target * 0.01;
-      });
-      if (hit) return { loan: hit, confidence: 'medium', reason: 'creditor + initialPrincipal ±1%' };
-    }
-
-    // 4. creditor exact + endDate à ±62 jours → medium.
-    // Filet pour les plans d'amortissement quand le prêt existant n'a pas
-    // d'initialPrincipal renseigné : la date de fin du portail créancier et
-    // la dernière échéance du plan divergent d'au plus ~1 mensualité.
-    if (signals.creditor && signals.endDate) {
-      const cred = signals.creditor.toLowerCase().trim();
-      const target = new Date(signals.endDate).getTime();
-      if (Number.isFinite(target)) {
-        const hit = all.find((l) => {
-          const lcred = (l.creditor ?? '').toLowerCase().trim();
-          if (lcred !== cred) return false;
-          if (l.type !== 'classic' || !l.endDate) return false;
-          const d = new Date(l.endDate).getTime();
-          return Number.isFinite(d) && Math.abs(d - target) <= 62 * 24 * 3600 * 1000;
-        });
-        if (hit) return { loan: hit, confidence: 'medium', reason: 'creditor + endDate ±62j' };
-      }
-    }
-
-    // 5. creditor exact + monthlyAmount ±5% → medium
-    if (signals.creditor && signals.monthlyAmount && signals.monthlyAmount > 0) {
-      const cred = signals.creditor.toLowerCase().trim();
-      const target = signals.monthlyAmount;
-      const tol = Math.max(target * 0.05, 0.5); // au moins 0.50€ de marge
-      const hit = all.find((l) => {
-        const lcred = (l.creditor ?? '').toLowerCase().trim();
-        if (lcred !== cred) return false;
-        return Math.abs(l.monthlyPayment - target) <= tol;
-      });
-      if (hit) return { loan: hit, confidence: 'medium', reason: 'creditor + monthlyAmount ±5%' };
-    }
-
-    // 6. description regex match → low
-    if (signals.description) {
-      const desc = signals.description;
-      const hit = all.find((l) => {
-        if (!l.matchPattern) return false;
-        try {
-          return new RegExp(l.matchPattern, 'i').test(desc);
-        } catch {
-          return false;
-        }
-      });
-      if (hit) return { loan: hit, confidence: 'low', reason: 'description regex match' };
-    }
-
-    return null;
+    return matchExistingLoan(signals, all);
   }
 
   /**
@@ -918,143 +601,35 @@ export class LoansService {
    * Retourne la liste des candidats avec une raison (pour UI). Aucune
    * suppression — la décision est manuelle (cleanupSuspiciousLoans).
    */
-  async getSuspiciousLoans(now?: string): Promise<Array<{
-    id: string;
-    name: string;
-    creditor?: string;
-    monthlyPayment: number;
-    occurrencesCount: number;
-    lastOccurrenceDate: string | null;
-    reason: string;
-  }>> {
+  async getSuspiciousLoans(now?: string): Promise<SuspiciousLoan[]> {
     const today = now ?? new Date().toISOString().slice(0, 10);
     const todayMs = new Date(today + 'T00:00:00Z').getTime();
     const all = await this.getAll();
-    const suspicious: Awaited<ReturnType<LoansService['getSuspiciousLoans']>> = [];
+    const suspicious = all
+      .map((loan) => payInNSuspect(loan, todayMs))
+      .filter((s): s is SuspiciousLoan => s !== null);
 
-    // Pour le critère 3 : récupérer le dernier statement (mois le plus récent)
-    let lastStmtMonth: string | null = null;
-    let lastStmtIds = new Set<string>();
-    try {
-      const allStmts = await this.storage.getAllStatements();
-      if (allStmts.length > 0) {
-        const sortedStmts = [...allStmts].sort((a, b) => {
-          const ka = `${a.year}-${String(a.month).padStart(2, '0')}`;
-          const kb = `${b.year}-${String(b.month).padStart(2, '0')}`;
-          return kb.localeCompare(ka); // desc
-        });
-        const lastStmt = sortedStmts[0];
-        lastStmtMonth = `${lastStmt.year}-${String(lastStmt.month).padStart(2, '0')}`;
-        lastStmtIds = new Set([lastStmt.id]);
-      }
-    } catch {
-      // Sans statement, on skip le critère 3
-    }
-
-    for (const loan of all) {
-      // Skip les loans déjà modélisés comme installment (légitimes — c'est
-      // exactement le pattern qu'on veut détecter, pas un faux positif).
-      if (LoansService.getLoanKind(loan) === 'installment') continue;
-      // Critère 1 : regex pay-in-N sur name ou matchPattern
-      const nameMatch = PAY_IN_N_PATTERN.test(loan.name);
-      const patternMatch = loan.matchPattern && PAY_IN_N_PATTERN.test(loan.matchPattern);
-      if (nameMatch || patternMatch) {
-        const lastDate = LoansService.lastOccurrenceDate(loan);
-        suspicious.push({
-          id: loan.id,
-          name: loan.name,
-          creditor: loan.creditor,
-          monthlyPayment: loan.monthlyPayment,
-          occurrencesCount: loan.occurrencesDetected.length,
-          lastOccurrenceDate: lastDate,
-          reason: nameMatch ? `Nom matche pattern pay-in-N: "${loan.name}"` : `matchPattern matche pay-in-N`,
-        });
-        continue;
-      }
-
-      // Critère 2 : pattern d'occurrences court + arrêté
-      const occCount = loan.occurrencesDetected.length;
-      if (occCount === 0 || occCount > 4) continue;
-
-      // Mois distincts couverts
-      const months = new Set<string>(loan.occurrencesDetected.map((o) => monthKey(o.date)));
-      if (months.size > 4) continue;
-
-      // Mois consécutifs ?
-      const sortedMonths = Array.from(months).sort();
-      const firstM = sortedMonths[0];
-      const lastM = sortedMonths[sortedMonths.length - 1];
-      const monthsSpan =
-        (Number(lastM.slice(0, 4)) - Number(firstM.slice(0, 4))) * 12 +
-        (Number(lastM.slice(5, 7)) - Number(firstM.slice(5, 7))) + 1;
-      if (monthsSpan > 4) continue; // span > 4 mois → pas un pay-in-4
-
-      // Pas d'occurrence depuis ≥ 60 jours ?
-      const lastDate = LoansService.lastOccurrenceDate(loan);
-      if (!lastDate) continue;
-      const daysSinceLast = (todayMs - new Date(lastDate + 'T00:00:00Z').getTime()) / (24 * 3600 * 1000);
-      if (daysSinceLast < 60) continue;
-
-      suspicious.push({
-        id: loan.id,
-        name: loan.name,
-        creditor: loan.creditor,
-        monthlyPayment: loan.monthlyPayment,
-        occurrencesCount: occCount,
-        lastOccurrenceDate: lastDate,
-        reason: `${occCount} occurrence(s) sur ${monthsSpan} mois, dernière il y a ${Math.round(daysSinceLast)}j — typique pay-in-N`,
-      });
-    }
-
-    // Critère 3 : invariant "absent du dernier relevé"
-    //
-    // Un crédit actif (classic/revolving) avec startDate ≤ date du dernier
-    // relevé DOIT avoir une occurrence dans le dernier relevé. Sinon :
-    //   - soit le crédit est terminé (devrait être inactive)
-    //   - soit c'est un doublon (créé à tort)
-    //   - soit c'est un faux positif (startDate récent post-relevé) — exclu
-    //
-    // Ne s'applique qu'aux loans actifs ; les loans pas encore poussés
-    // dans suspicious[] (pour éviter doublons d'entrée).
-    if (lastStmtMonth) {
+    // Critère 3 : invariant "absent du dernier relevé" (sans relevé lisible,
+    // le critère est sauté), pour les loans pas encore suspects.
+    const last = await this.lastStatement();
+    if (last) {
       const alreadySuspectIds = new Set(suspicious.map((s) => s.id));
       for (const loan of all) {
-        if (!loan.isActive) continue;
         if (alreadySuspectIds.has(loan.id)) continue;
-        if (LoansService.getLoanKind(loan) === 'installment') continue;
-        // startDate posterieur au dernier relevé → faux positif (loan trop frais)
-        if (loan.startDate) {
-          const startMonth = monthKey(loan.startDate);
-          if (startMonth > lastStmtMonth) continue;
-        }
-        // Le loan a-t-il une occurrence dans le dernier relevé ?
-        const seenInLast = loan.occurrencesDetected.some((o) => {
-          if (lastStmtIds.has(o.statementId)) return true;
-          return monthKey(o.date) === lastStmtMonth;
-        });
-        if (seenInLast) continue;
-        const lastOccDate = LoansService.lastOccurrenceDate(loan);
-        suspicious.push({
-          id: loan.id,
-          name: loan.name,
-          creditor: loan.creditor,
-          monthlyPayment: loan.monthlyPayment,
-          occurrencesCount: loan.occurrencesDetected.length,
-          lastOccurrenceDate: lastOccDate,
-          reason: `Absent du dernier relevé (${lastStmtMonth}) — invariant "1 débit/mois max" violé : soit terminé, soit doublon`,
-        });
+        const absent = absentFromLastStatement(loan, last);
+        if (absent) suspicious.push(absent);
       }
     }
-
     return suspicious;
   }
 
-  private static lastOccurrenceDate(loan: Loan): string | null {
-    if (loan.occurrencesDetected.length === 0) return null;
-    return loan.occurrencesDetected.reduce(
-      (max, o) => (o.date > max ? o.date : max),
-      loan.occurrencesDetected[0].date,
-    );
+  /** Dernier relevé bancaire ; null sans relevé ou si la lecture échoue. */
+  private async lastStatement(): Promise<LastStatementRef | null> {
+    try {
+      return lastStatementRef(await this.storage.getAllStatements());
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1210,7 +785,7 @@ export class LoansService {
    * déduit depuis `type` (rétro-compat pré-APEX 05). Pas de mutation.
    */
   static getLoanKind(loan: Pick<Loan, 'kind' | 'type'>): LoanKind {
-    return loan.kind ?? loan.type; // type='classic'|'revolving' → mêmes valeurs valides
+    return loanKind(loan);
   }
 
   /**
@@ -1223,40 +798,15 @@ export class LoansService {
    * Permet à l'user d'identifier visuellement les crédits qui manquent de
    * données pour un suivi fiable.
    */
-  static getLoanHealth(loan: Loan, now?: string): 'complete' | 'partial' | 'gap' {
+  static getLoanHealth(loan: Loan, now?: string): LoanHealth {
     const today = now ?? new Date().toISOString().slice(0, 10);
-    const todayMs = new Date(today + 'T00:00:00Z').getTime();
-    const kind = LoansService.getLoanKind(loan);
-
-    // Cas spécial installment : santé = toutes les past dueDates paid ?
-    if (kind === 'installment') {
-      const schedule = loan.installmentSchedule ?? [];
-      if (schedule.length === 0) return 'gap';
-      const past = schedule.filter((l) => l.dueDate < today);
-      if (past.length === 0) {
-        // Aucune échéance encore due → schedule présent mais en attente
-        return 'complete';
-      }
-      const paid = past.filter((l) => l.paid).length;
-      if (paid === past.length) return 'complete';
-      // 0 paid n'est PAS forcément un trou : si aucun relevé bancaire ne
-      // couvre les dueDates, le matcher n'a rien pu vérifier. On reste sur
-      // 'partial' (jaune) pour signaler "à compléter via import relevé"
-      // plutôt que 'gap' (rouge) qui suggère un problème.
-      return 'partial';
+    if (LoansService.getLoanKind(loan) === 'installment') {
+      return LoansService.installmentHealth(loan.installmentSchedule ?? [], today);
     }
 
     // Classic / revolving : heuristique standard
+    const todayMs = new Date(today + 'T00:00:00Z').getTime();
     const hasAmortization = (loan.amortizationSchedule?.length ?? 0) > 0;
-    // Fraîcheur = période couverte par le relevé, pas le jour de l'import (un
-    // vieux relevé importé aujourd'hui n'est pas récent). Date d'import en
-    // repli pour les saisies manuelles sans statementDate.
-    const snapshot = loan.lastStatementSnapshot;
-    const lastSnapshotDate = snapshot?.extractedValues?.statementDate || snapshot?.date || null;
-    const recentSnapshot = lastSnapshotDate
-      ? (todayMs - new Date(lastSnapshotDate).getTime()) <= 60 * 24 * 3600 * 1000
-      : false;
-
     const sixMonthsAgo = new Date(todayMs - 180 * 24 * 3600 * 1000)
       .toISOString()
       .slice(0, 10);
@@ -1264,11 +814,35 @@ export class LoansService {
       (o) => o.date >= sixMonthsAgo && o.date <= today,
     ).length;
 
-    const dataPresent = hasAmortization || recentSnapshot;
-    const enoughOccurrences = occurrencesRecent >= 3;
-
-    if (dataPresent && enoughOccurrences) return 'complete';
+    const dataPresent = hasAmortization || LoansService.hasRecentSnapshot(loan, todayMs);
+    if (dataPresent && occurrencesRecent >= 3) return 'complete';
     if (!dataPresent && occurrencesRecent <= 1) return 'gap';
+    return 'partial';
+  }
+
+  /**
+   * Fraîcheur = période couverte par le relevé de crédit (≤ 60 j), pas le
+   * jour de l'import (un vieux relevé importé aujourd'hui n'est pas récent).
+   * Date d'import en repli pour les saisies manuelles sans statementDate.
+   */
+  private static hasRecentSnapshot(loan: Loan, todayMs: number): boolean {
+    const snapshot = loan.lastStatementSnapshot;
+    const lastSnapshotDate = snapshot?.extractedValues?.statementDate || snapshot?.date || null;
+    if (!lastSnapshotDate) return false;
+    return todayMs - new Date(lastSnapshotDate).getTime() <= 60 * 24 * 3600 * 1000;
+  }
+
+  /** Cas installment : santé = toutes les échéances passées sont-elles payées ? */
+  private static installmentHealth(schedule: InstallmentLine[], today: string): LoanHealth {
+    if (schedule.length === 0) return 'gap';
+    const past = schedule.filter((l) => l.dueDate < today);
+    // Aucune échéance encore due → schedule présent mais en attente
+    if (past.length === 0) return 'complete';
+    if (past.every((l) => l.paid)) return 'complete';
+    // 0 paid n'est PAS forcément un trou : si aucun relevé bancaire ne
+    // couvre les dueDates, le matcher n'a rien pu vérifier. On reste sur
+    // 'partial' (jaune) pour signaler "à compléter via import relevé"
+    // plutôt que 'gap' (rouge) qui suggère un problème.
     return 'partial';
   }
 
@@ -1348,7 +922,7 @@ export class LoansService {
     const idx = all.findIndex((x) => x.id === loanId);
     if (idx === -1) throw new NotFoundException(`Crédit ${loanId} introuvable`);
     const existing = all[idx].rumRefs ?? [];
-    const alreadyKnown = existing.some((r) => LoansService.refsMatch(r, trimmed));
+    const alreadyKnown = existing.some((r) => refsMatch(r, trimmed));
     if (alreadyKnown) return all[idx];
     all[idx] = {
       ...all[idx],
@@ -1423,139 +997,7 @@ export class LoansService {
    * pourraient écraser de vrais crédits distincts).
    */
   async detectDuplicates(): Promise<DuplicateGroup[]> {
-    const all = await this.getAll();
-    const groups = new Map<string, Loan[]>();
-
-    // Groupage par créancier+type — clé normalisée
-    for (const loan of all) {
-      const creditor = (loan.creditor || '').trim().toLowerCase();
-      if (!creditor) continue; // sans créancier on ne dédupe pas
-      const key = `${creditor}::${loan.type}`;
-      const list = groups.get(key) ?? [];
-      list.push(loan);
-      groups.set(key, list);
-    }
-
-    const results: DuplicateGroup[] = [];
-    for (const [key, list] of groups) {
-      if (list.length < 2) continue;
-      // Pour chaque paire dans le groupe, on construit des sous-groupes
-      // de doublons candidats.
-      const visited = new Set<string>();
-      for (let i = 0; i < list.length; i++) {
-        if (visited.has(list[i].id)) continue;
-        const cluster: Loan[] = [list[i]];
-        for (let j = i + 1; j < list.length; j++) {
-          if (visited.has(list[j].id)) continue;
-          if (LoansService.areLikelyDuplicates(list[i], list[j])) {
-            cluster.push(list[j]);
-            visited.add(list[j].id);
-          }
-        }
-        if (cluster.length >= 2) {
-          visited.add(list[i].id);
-          results.push({
-            creditor: cluster[0].creditor!,
-            type: cluster[0].type,
-            loans: cluster.map((l) => ({
-              id: l.id,
-              name: l.name,
-              monthlyPayment: l.monthlyPayment,
-              contractRef: l.contractRef,
-              rumRefs: l.rumRefs,
-              maxAmount: l.maxAmount,
-              usedAmount: l.usedAmount,
-              startDate: l.startDate,
-              endDate: l.endDate,
-              occurrencesCount: l.occurrencesDetected.length,
-              isActive: l.isActive,
-              createdAt: l.createdAt,
-            })),
-            reasons: LoansService.duplicateReasons(cluster),
-          });
-        }
-      }
-    }
-    return results;
-  }
-
-  /**
-   * Heuristique : 2 loans sont probablement le même crédit si :
-   * - même créancier+type (déjà filtré côté caller)
-   * - leurs identifiants ne se contredisent PAS franchement
-   * - ET au moins UN des signaux suivants :
-   *   (a) mensualité dans une fenêtre de ±5%
-   *   (b) **invariant 1 débit/mois max** : ils partagent ≥1 mois
-   *       d'occurrence calendaire — un crédit étant débité au plus 1 fois
-   *       par mois, 2 loans actifs avec une occurrence dans le même mois
-   *       sont forcément le même crédit (ou un faux positif).
-   */
-  private static areLikelyDuplicates(a: Loan, b: Loan): boolean {
-    if (a.id === b.id) return false;
-
-    // Si les deux ont un contractRef et qu'ils sont franchement différents,
-    // ce sont des crédits distincts.
-    const refA = a.contractRef?.trim();
-    const refB = b.contractRef?.trim();
-    if (refA && refB && refA.length >= 4 && refB.length >= 4) {
-      if (!LoansService.refsMatch(refA, refB)) return false;
-    }
-
-    // Signal (a) : mensualité ±5%
-    const pa = a.monthlyPayment;
-    const pb = b.monthlyPayment;
-    let monthlyClose = false;
-    if (pa > 0 && pb > 0) {
-      const tolerance = Math.max(pa, pb) * 0.05;
-      monthlyClose = Math.abs(pa - pb) <= tolerance;
-    }
-
-    // Signal (b) : invariant — partage d'au moins un mois d'occurrence.
-    // Débits uniquement : les tirages (amount > 0) peuvent légitimement
-    // tomber le même mois sur 2 réserves distinctes du même créancier.
-    const monthsA = new Set(a.occurrencesDetected.filter((o) => o.amount < 0).map((o) => monthKey(o.date)));
-    const monthsB = new Set(b.occurrencesDetected.filter((o) => o.amount < 0).map((o) => monthKey(o.date)));
-    const sharesMonth = [...monthsA].some((m) => monthsB.has(m));
-
-    return monthlyClose || sharesMonth;
-  }
-
-  private static duplicateReasons(cluster: Loan[]): string[] {
-    const reasons: string[] = [];
-    const creditor = cluster[0].creditor;
-    if (creditor) reasons.push(`Même créancier : ${creditor}`);
-    const payments = cluster.map((l) => l.monthlyPayment);
-    const minP = Math.min(...payments);
-    const maxP = Math.max(...payments);
-    if (Math.abs(maxP - minP) < 0.01) {
-      reasons.push(`Mensualité identique : ${formatDecimalFr(minP)} €`);
-    } else {
-      reasons.push(`Mensualités proches : ${payments.map((p) => formatDecimalFr(p) + ' €').join(' / ')}`);
-    }
-    const withContract = cluster.filter((l) => l.contractRef);
-    const withRum = cluster.filter((l) => l.rumRefs && l.rumRefs.length > 0);
-    if (withContract.length > 0 && withRum.length > 0 && withContract[0].id !== withRum[0].id) {
-      reasons.push("Identifiants partagés : l'un porte un n° de contrat, l'autre un RUM SEPA — pattern typique de doublon RUM.");
-    }
-    // Invariant : mois d'occurrence partagés
-    const monthsByLoan = cluster.map(
-      (l) => new Set(l.occurrencesDetected.map((o) => monthKey(o.date))),
-    );
-    const sharedMonths = new Set<string>();
-    for (let i = 0; i < monthsByLoan.length; i++) {
-      for (let j = i + 1; j < monthsByLoan.length; j++) {
-        for (const m of monthsByLoan[i]) {
-          if (monthsByLoan[j].has(m)) sharedMonths.add(m);
-        }
-      }
-    }
-    if (sharedMonths.size > 0) {
-      const list = [...sharedMonths].sort().join(', ');
-      reasons.push(
-        `Invariant violé "1 débit/mois max" : occurrences dans le(s) même(s) mois (${list}) — forcément le même crédit.`,
-      );
-    }
-    return reasons;
+    return findDuplicateGroups(await this.getAll());
   }
 
   /**
@@ -1595,119 +1037,7 @@ export class LoansService {
       dups.push(dup);
     }
 
-    // Adoption du contractRef du premier dup qui en a un, si canonical n'en a pas
-    if (!canonical.contractRef) {
-      const dupWithRef = dups.find((d) => d.contractRef);
-      if (dupWithRef?.contractRef) {
-        canonical.contractRef = dupWithRef.contractRef;
-      }
-    }
-
-    // Union des rumRefs[] (déduplication via refsMatch normalisée)
-    const allRums = new Set<string>(canonical.rumRefs ?? []);
-    for (const d of dups) {
-      for (const r of d.rumRefs ?? []) {
-        const known = [...allRums].some((existing) => LoansService.refsMatch(existing, r));
-        if (!known) allRums.add(r);
-      }
-    }
-    canonical.rumRefs = allRums.size > 0 ? [...allRums] : undefined;
-
-    // Occurrences de chaque loan AVANT migration (le canonical est muté ensuite) :
-    // elles disent ce que l'encours du porteur contient déjà.
-    const originalOccs = new Map<Loan, LoanOccurrence[]>(
-      [canonical, ...dups].map((l) => [l, [...l.occurrencesDetected]]),
-    );
-
-    // Migration des occurrencesDetected — dédup par (statementId, transactionId)
-    const seenKey = new Set<string>(
-      canonical.occurrencesDetected.map((o) => `${o.statementId}::${o.transactionId ?? '_'}`),
-    );
-    for (const d of dups) {
-      for (const occ of d.occurrencesDetected) {
-        const key = `${occ.statementId}::${occ.transactionId ?? '_'}`;
-        if (!seenKey.has(key)) {
-          canonical.occurrencesDetected.push(occ);
-          seenKey.add(key);
-        }
-      }
-    }
-    // Invariant "1 débit/mois" : un seul débit par mois calendaire, la source la
-    // plus prioritaire gagne (égalité → le premier rencontré, donc celui du
-    // canonical). Tirages et remboursements anticipés restent exemptés.
-    const keptByMonth = new Map<string, LoanOccurrence>();
-    for (const occ of canonical.occurrencesDetected) {
-      if (occ.amount >= 0 || occ.source === 'early_repayment') continue;
-      const month = monthKey(occ.date);
-      const kept = keptByMonth.get(month);
-      if (!kept || occurrenceSourcePriority(occ.source) > occurrenceSourcePriority(kept.source)) keptByMonth.set(month, occ);
-    }
-    canonical.occurrencesDetected = canonical.occurrencesDetected.filter(
-      (o) =>
-        o.amount >= 0 ||
-        o.source === 'early_repayment' ||
-        keptByMonth.get(monthKey(o.date)) === o,
-    );
-    // Re-tri chrono
-    canonical.occurrencesDetected.sort((a, b) => a.date.localeCompare(b.date));
-
-    // Porteur d'encours : le canonical adopte l'encours du loan (lui compris) au
-    // relevé de crédit le plus récent ; à défaut, celui du plus gros usedAmount.
-    const carrierScore = (l: Loan): [string, number] => [
-      l.lastStatementSnapshot?.extractedValues?.statementDate ?? '',
-      l.usedAmount ?? 0,
-    ];
-    let carrier = canonical;
-    for (const d of dups) {
-      const [cd, cu] = carrierScore(carrier);
-      const [dd, du] = carrierScore(d);
-      if (dd > cd || (dd === cd && du > cu)) carrier = d;
-    }
-    canonical.usedAmount = carrier.usedAmount;
-    // Rejeu : les débits/tirages absents de l'historique du porteur et datés
-    // après sa baseline ne sont pas dans son solde — même règle que
-    // addOccurrence (relevé de crédit exclu, débit/tirage ≤ baseline ignoré).
-    // Valable aussi quand le porteur est le canonical : le résultat ne dépend
-    // pas du sens de la fusion.
-    if (canonical.type === 'revolving' && canonical.usedAmount != null) {
-      const baseline = carrier.lastStatementSnapshot?.extractedValues?.statementDate;
-      const keyOf = (o: LoanOccurrence) => `${o.statementId}::${o.transactionId ?? '_'}`;
-      const carrierOccs = originalOccs.get(carrier) ?? [];
-      const carrierKeys = new Set(carrierOccs.map(keyOf));
-      const keptKeys = new Set(canonical.occurrencesDetected.map(keyOf));
-      const counts = (o: LoanOccurrence) =>
-        o.source !== 'credit_statement' && (!baseline || o.date > baseline);
-      let used = canonical.usedAmount;
-      const mergedAt = new Date().toISOString();
-      // Débit du porteur écarté par la dédup mensuelle : son décrément est déjà
-      // dans l'encours du porteur, on le rend avant de rejouer celui qui reste.
-      // Sauf si un snapshot appliqué après son enregistrement l'a écrasé
-      // (même garde `recordedAt` que addOccurrence).
-      const snapshotAt = carrier.lastStatementSnapshot?.date;
-      for (const o of carrierOccs) {
-        if (keptKeys.has(keyOf(o)) || o.amount >= 0 || !counts(o)) continue;
-        if (snapshotAt && o.recordedAt && o.recordedAt < snapshotAt) continue;
-        used = Math.round((used + Math.abs(o.amount)) * 100) / 100;
-      }
-      for (const o of canonical.occurrencesDetected) {
-        if (carrierKeys.has(keyOf(o)) || !counts(o)) continue;
-        // Son mouvement entre dans l'encours à l'instant de la fusion : sans
-        // ce nouvel horodatage, un remplacement ultérieur le croirait écrasé
-        // par le snapshot du porteur (addOccurrence) et le compterait deux fois.
-        o.recordedAt = mergedAt;
-        used = o.amount > 0 ? used + o.amount : Math.max(0, used - Math.abs(o.amount));
-        used = Math.round(used * 100) / 100;
-      }
-      canonical.usedAmount = used;
-    }
-    if (carrier !== canonical) {
-      if (carrier.maxAmount != null) canonical.maxAmount = carrier.maxAmount;
-      if (carrier.lastStatementSnapshot) {
-        canonical.lastStatementSnapshot = carrier.lastStatementSnapshot;
-      }
-    }
-
-    canonical.updatedAt = new Date().toISOString();
+    mergeLoansInto(canonical, dups, occurrenceSourcePriority);
 
     // Retire les dups de la liste
     const dupIdSet = new Set(duplicateIds);
