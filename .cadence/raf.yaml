@@ -2349,6 +2349,7 @@ lots:
     title: "Failles connues (D-32 du registre parent), relevé du 30-12 : Dependabot 2 hautes, npm audit 1 critique 2 hautes. Corriger ou justifier chaque critique et chaque haute : npm audit fix sans --force ; une montée majeure devient un lot à part ; build et tests verts"
     status: done
     estimate: 0.5
+    delivered: { date: 2026-12-30, sha: 8b2711a9fb35d2504d965cb12340ce413bc83858 }
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : ouvrir un lot pour la montée majeure de jsdom (25 → 31.3.0, ou 27.4.0 au plus court), seule façon de fermer les 2 hautes ? Recommandation : oui, 31.3.0, sans urgence (tests seulement). " }
