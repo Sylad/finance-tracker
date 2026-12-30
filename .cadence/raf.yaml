@@ -2347,12 +2347,15 @@ lots:
     finished: 2026-12-04
   - id: L208
     title: "Failles connues (D-32 du registre parent), relevé du 30-12 : Dependabot 2 hautes, npm audit 1 critique 2 hautes. Corriger ou justifier chaque critique et chaque haute : npm audit fix sans --force ; une montée majeure devient un lot à part ; build et tests verts"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : ouvrir un lot pour la montée majeure de jsdom (25 → 31.3.0, ou 27.4.0 au plus court), seule façon de fermer les 2 hautes ? Recommandation : oui, 31.3.0, sans urgence (tests seulement). " }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : ouvrir un lot pour la montée majeure de jsdom (25 → 31.3.0, ou 27.4.0 au plus court), seule façon de fermer la haute parse5 de npm audit ? Recommandation : oui, 31.3.0, sans urgence (tests seulement). Et lire côté GitHub l'alerte de l'avis critique GHSA-ghv9-86vm-4v8m (cross-spawn), absente de la sortie de la revue : couverte par 7.1.2, numéro et état non lus ici. " }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 8053236b3a7a5b62bd1f4e4156b7512d8e85513d (.cadence/revues/finance-tracker-L208.md), reporté sur main a8e1be5", commit: a8e1be5fc766234338ebec6b0372d27143be12a1, time: "09:42", instant: "2026-12-30T08:42:27.079Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
