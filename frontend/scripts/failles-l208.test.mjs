@@ -23,6 +23,15 @@ const ALERTES = [
   { numero: 112, etat: 'auto_dismissed', paquet: 'parse5', ghsa: 'GHSA-wp8c-jm64-5g84', corrigee: '8.1.1' },
 ];
 
+const CONSTAT = `## Alertes Dependabot (relevées le 2026-12-30)
+
+Les 2 hautes ouvertes de Dependabot sont les alertes 110 et 111, toutes deux sur \`cross-spawn\` : ce lot
+les corrige. Ce ne sont pas les 2 hautes de npm audit (\`parse5\`, comptée aussi sur \`jsdom\`) : Dependabot a
+écarté seul l'alerte \`parse5\` (112, \`auto_dismissed\`, dépendance de développement).
+
+| Alerte | État | Paquet | Avis | Corrigée en | Verrouillée | Suite | Détail |
+`;
+
 /** Versions verrouillées d'un paquet, tous lockfiles et toutes profondeurs confondus. */
 const verrouillees = (paquet) =>
   LOCKS.flatMap((lock) =>
@@ -61,13 +70,10 @@ describe('L208 — alertes Dependabot rapprochées des lockfiles', () => {
     },
   );
 
-  it("alerte 112 (parse5, écartée par Dependabot) : toujours sous la version corrigée, donc justifiée et non « corrigée »", () => {
-    const versions = verrouillees('parse5');
-    expect(versions).toEqual(['7.3.0']);
-    expect(versions.some((v) => auMoins(v, '8.1.1'))).toBe(false);
-  });
-
-  it('le document a une ligne par alerte : numéro, état, paquet, avis, version corrigée, version verrouillée, suite', () => {
+  // Le document est daté : sa colonne « Verrouillée » est l'état du 30-12, pas celui d'aujourd'hui.
+  // Une montée ultérieure (cross-spawn 7.1.3, parse5 8.1.1 par le lot jsdom) ne doit pas le rendre rouge ;
+  // un retour sous la version qu'il annonce, si.
+  it('le document a une ligne par alerte, en colonnes fixes, cohérente avec les lockfiles', () => {
     const parNumero = new Map(lignes().map((c) => [Number(c[0]), c]));
     expect([...parNumero.keys()].sort()).toEqual(ALERTES.map((a) => a.numero));
     for (const a of ALERTES) {
@@ -76,12 +82,16 @@ describe('L208 — alertes Dependabot rapprochées des lockfiles', () => {
       expect(paquet).toBe(`\`${a.paquet}\``);
       expect(ghsa).toBe(a.ghsa);
       expect(corrigee).toBe(a.corrigee);
-      expect(verrou).toBe([...new Set(verrouillees(a.paquet))].join(', '));
-      expect(suite.startsWith(auMoins(verrou, a.corrigee) ? 'corrigée' : 'justifiée')).toBe(true);
+      expect(verrou).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(suite).toBe(auMoins(verrou, a.corrigee) ? 'corrigée' : 'justifiée');
+      expect(verrouillees(a.paquet).filter((v) => !auMoins(v, verrou))).toEqual([]);
     }
+    expect(parNumero.get(110)[6]).toBe('corrigée');
+    expect(parNumero.get(111)[6]).toBe('corrigée');
+    expect(parNumero.get(112)[6]).toBe('justifiée');
   });
 
-  it('le document ne dit plus que les alertes ne sont pas lues', () => {
-    expect(readFileSync(repo + DOC, 'utf8')).not.toMatch(/non lues/i);
+  it('le constat est écrit mot pour mot au-dessus du tableau', () => {
+    expect(readFileSync(repo + DOC, 'utf8').replaceAll('\r\n', '\n')).toContain(CONSTAT);
   });
 });

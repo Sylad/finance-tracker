@@ -66,3 +66,8 @@
 - `auto-sync.service.ts` (14 → 2, restent constructeur à 6 injections et max-lines) : sélection des transactions dans `auto-sync-matching.helper.ts` (`pickStandardLoanTxs`, `matchInstallmentPayments`, `pickSubscriptionTxs`, `allocatedTxIds`, `normalizeIdentifier`, `isEarlyRepayment`).
 - `expenses.service.ts` (7 → 1, reste le constructeur) : découpe en fonctions de module dans le même fichier ; prompt Ollama identique au caractère près.
 - Nouvelle règle à tenir : un helper extrait doit être SANS violation (un fichier neuf avec violation = clé neuve refusée par le cliquet).
+
+## Décisions (L208 — failles du relevé du 30-12, aucun écran)
+- `npm audit fix` sans `--force` : seuls les lockfiles backend et frontend bougent (dépendances de développement). Constat, avant / après et restes : `docs/securite/2026-12-30-failles-connues-L208.md`.
+- Dependabot ≠ npm audit : ses 2 hautes ouvertes étaient 110 et 111 (`cross-spawn`, corrigées en 7.1.2) ; la haute `parse5` (112) est écartée par Dependabot (`auto_dismissed`) et justifiée (montée majeure de jsdom, lot à part). Le document porte un tableau à colonnes fixes (alerte, état, paquet, avis, corrigée en, verrouillée, suite, détail), gardé par `frontend/scripts/failles-l208.test.mjs` : le document est daté, une montée ultérieure ne rend pas le test rouge, un retour sous la version annoncée si.
+- `git am` d'un patch qui touche `backend/package-lock.json` (fins de ligne CRLF) : `--keep-cr`. Dans un worktree de run, `node_modules` est une copie de main : `npm ci` avant de dire « build et tests verts » sur un lot de lockfiles.
