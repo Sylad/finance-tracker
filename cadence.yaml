@@ -30,6 +30,9 @@ deliver:
 porte:
   # Un test de la porte lit le plan (plan publié / page Plan) : verify --gate rejoue sous des commits de plan seuls (cadence L450, 30-10).
   gate: { readsPlan: true }
+  # 31-12 : GitHub joue à chaque envoi de main les mêmes suites (backend-checks.yml, frontend-checks.yml), et deliver.ci: github attend leur vert
+  # avant de déployer. La branche main part donc sans rejouer la suite ici (cadence L1354).
+  push: ci
   # Porte de tests de la vague (L153), lancée après chaque implement/fix : la CI « Contrôles frontend » a été rouge
   # le 21-10 faute que la vague lance la suite. Commandes vérifiées vertes sur main le 25-10 : backend Jest
   # 1300 tests (71 suites), frontend Vitest 748 tests (79 fichiers). Aucun test e2e ni lent à exclure aujourd'hui
