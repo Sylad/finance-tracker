@@ -2373,6 +2373,13 @@ lots:
     estimate: 0.5
     every: 30
     created: 2026-12-31
+  - id: L211
+    title: "CLAUDE.md réduit : 47 Ko lus à chaque session (D-138 du registre parent), règles gardées, récits déplacés"
+    status: todo
+    estimate: 1
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "critères : C1 CLAUDE.md pèse 13 Ko au plus. C2 chaque règle, interdiction, commande et piège de l'ancien fichier reste lisible, dans CLAUDE.md en une ligne ou déplacé mot pour mot dans docs/guide/<domaine>.md ; rien de réécrit ni perdu (contrôle joué : chaque ligne de l'ancien texte se retrouve dans l'un des deux). C3 CLAUDE.md dit en une ligne quand lire chaque page de docs/guide. C4 les tests et scripts qui lisent CLAUDE.md restent verts. Aucun code d'application touché. Modèle : warhammer40k L300 (commit 5dc1194)." }
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
