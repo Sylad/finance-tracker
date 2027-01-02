@@ -68,6 +68,8 @@ describe('L201 — backend-checks.yml joue la suite e2e du backend', () => {
     const e2e = yml.search(/^\s*run:\s*npm run test:e2e\s*$/m);
     expect(jest).toBeGreaterThan(-1);
     expect(e2e).toBeGreaterThan(jest);
+    // L212 : la même suite, horloge avancée, pour qu'une date en dur rougisse avant son échéance.
+    expect(yml.search(/^\s*run:\s*npm run test:futur\s*$/m)).toBeGreaterThan(jest);
     expect(yml).toMatch(/working-directory:\s*backend\s*$/m);
     // Aucun secret fourni au job : l'e2e se suffit à lui-même.
     expect(yml).not.toMatch(/secrets\./);

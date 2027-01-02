@@ -10,7 +10,7 @@ name: Contrôles backend
 # Un test qui en aurait besoin doit être corrigé, pas alimenté par un secret ici.
 #
 # Rejouable à l'identique en local, depuis backend/ :
-#   npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run test:e2e
+#   npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run test:futur && npm run test:e2e
 #
 # Workflow séparé de build.yml : scripts/deploy.sh ne le lit pas. C'est
 # build.yml qui refuse de construire l'image backend sur une suite Jest rouge
