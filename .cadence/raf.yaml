@@ -2382,12 +2382,14 @@ lots:
       - { date: 2027-01-01, text: "critères : C1 CLAUDE.md pèse 13 Ko au plus. C2 chaque règle, interdiction, commande et piège de l'ancien fichier reste lisible, dans CLAUDE.md en une ligne ou déplacé mot pour mot dans docs/guide/<domaine>.md ; rien de réécrit ni perdu (contrôle joué : chaque ligne de l'ancien texte se retrouve dans l'un des deux). C3 CLAUDE.md dit en une ligne quand lire chaque page de docs/guide. C4 les tests et scripts qui lisent CLAUDE.md restent verts. Aucun code d'application touché. Modèle : warhammer40k L300 (commit 5dc1194)." }
   - id: L212
     title: Tests du backend indépendants de la date du jour, suite rejouée horloge avancée de 400 jours dans la CI
-    status: doing
+    status: done
     estimate: 1
     created: 2027-01-02
     notes:
       - { date: 2027-01-02, text: "02-01 : main rouge chez GitHub sans changement de code (savings.service.spec.ts, janvier 2026 sorti des 12 derniers mois) ; second cas à venir trouvé dans dashboard.service.spec.ts" }
     started: 2027-01-02
+    review: { date: 2027-01-02, verdict: "conforme après correction : C1 à C5 tenus, 0 bloquant ; D1 (doc) et D2 (filtre par spec) corrigés et rejoués par le lead (1481/1481 à +400 j, 8/8 sur une spec), étape CI gardée par ci-workflows.test.ts", commit: f5ca1c033c4af653e15c3553f660fbef5c129c23, time: "17:38", instant: "2027-01-02T16:38:48.580Z" }
+    finished: 2027-01-02
 acknowledged:
   - { sha: 487ccaec0bbf090edcdc06d999d44d12e973805e, subject: "config: précheck d'orchestrate sur le modèle local de cadence (décision du lead 24-10)", date: 2026-10-24, reason: "réglage d'outillage (précheck local de cadence), pas un lot du projet — lead 24-10" }
   - { sha: 891e2e947368deeba5caf8cc2046311c4bb94d1b, subject: "config: la documentation suit le code (docs.sync) et l'étude de cas du projet est déclarée (docs.articles) — outillage cadence, lead 24-10", date: 2026-10-24, reason: "réglage d'outillage cadence (docs.sync, docs.articles), pas un lot du projet — lead 24-10" }
