@@ -10,6 +10,10 @@ describe('SavingsService', () => {
   let svc: SavingsService;
   let tmpDir: string;
 
+  // L'historique part du mois courant : sans date fixe, les mois de 2026 en sortent avec le temps (rouge le 02-01-2027).
+  beforeAll(() => { jest.useFakeTimers({ now: new Date('2026-07-15T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'] }); });
+  afterAll(() => { jest.useRealTimers(); });
+
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-savings-'));
     const mod = await Test.createTestingModule({

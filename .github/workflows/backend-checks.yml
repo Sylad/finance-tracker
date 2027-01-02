@@ -56,6 +56,11 @@ jobs:
       - name: Tests Jest
         run: npm test
 
+      # 02-01-2027 : « janvier 2026 » sorti des douze derniers mois, main rouge sans changement de code. La même suite, horloge
+      # avancée de 400 jours (~20 s), montre ces dates en dur à l'envoi qui les écrit.
+      - name: Tests Jest, horloge avancée
+        run: npm run test:futur
+
       # L201 : la suite e2e (test/jest-e2e.json, test/*.e2e-spec.ts) n'est pas
       # vue par `npm test` (testRegex `.spec.ts`, rootDir src/) ; le gabarit
       # Nest y est resté rouge sans que la CI le voie. Elle monte l'appli comme

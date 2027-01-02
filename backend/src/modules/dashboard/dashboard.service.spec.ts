@@ -50,7 +50,7 @@ describe('DashboardService — getNetWorth restant dû officiel', () => {
   it('snapshot périmé (> 90 j) → retombe sur l’estimation mensualités × mois restants', async () => {
     loansGetAll.mockResolvedValue([
       mkClassic({
-        endDate: '2031-07-03',
+        endDate: isoDaysAgo(-1650), // ~54 mois restants, quel que soit le jour du test
         lastStatementSnapshot: {
           date: '', source: 'manual',
           extractedValues: { currentBalance: 11320.58, statementDate: isoDaysAgo(120) },
